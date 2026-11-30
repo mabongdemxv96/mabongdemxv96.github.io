@@ -768,7 +768,7 @@ section[id] { scroll-margin-top: 72px; }
       <a href="#phu-huynh" data-nav="phu-huynh">Phụ huynh</a>
       <a href="#gioi-thieu" data-nav="gioi-thieu">Giáo viên</a>
       <a href="#lo-trinh" data-nav="lo-trinh">Lộ trình học</a>
-      <a href="on-thi/" class="s-nav-moi">Luyện thi</a>
+      <a href="on-thi/" class="s-nav-moi">Thi online</a>
       <a href="#dang-ky" data-nav="dang-ky" class="s-nav-cta"><svg class="s-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1zM12 8c2-4 6-4 6-1s-6 1-6 1z"/></svg>Học thử miễn phí</a>
     </nav>
   </div>
@@ -1951,8 +1951,8 @@ window.TV9_NHUNG = true;
 
   <section class="s-dt"><div class="s-wrap"><a class="s-dt-the" href="on-thi/">
     <div class="s-dt-chu"><span class="s-dt-nhan">Miễn phí cho mọi học sinh</span>
-      <h2>Đấu trường ôn thi học kì I</h2>
-      <p>Luyện Toán 9 bằng câu hỏi ngẫu nhiên có đếm giờ, xem lời giải ngay sau mỗi câu. Chọn <b>Chạy trốn chó vàng</b> – trả lời sai là bị cắn mông – hoặc <b>Kiểm tra nhanh 10 câu</b> để biết điểm.</p></div>
+      <h2>Thi online Toán – Hoá – Lý 9</h2>
+      <p>Ngân hàng câu hỏi của khoá học, chia theo chương và dạng. Tự chọn <b>số câu</b> và <b>thời gian</b>, chấm ngay, có lời giải – hoặc chơi <b>Chạy trốn chó vàng</b>: trả lời sai là bị cắn mông!</p></div>
     <span class="s-btn gold lg">${ic("play")} Vào chơi ngay</span></a></div></section>
 
   <section class="s-sec" id="khoa-hoc"><div class="s-wrap">
@@ -2063,7 +2063,7 @@ window.TV9_NHUNG = true;
 
   $("#s-footer").innerHTML = `<div class="s-wrap s-ft">
       <div class="s-ft-brand"><b>${esc(C.thuong_hieu)}</b><p>${esc(C.triet_ly)}</p><p>${esc(C.giao_vien)} · ${esc(C.chuyen_mon)}</p></div>
-      <div><h4>Học tập</h4><a href="#lo-trinh">Lộ trình học</a><a href="#buoi-91001">Học thử miễn phí</a><a href="on-thi/">Đấu trường ôn thi</a><a href="#ky-nang">Bản đồ kỹ năng</a></div>
+      <div><h4>Học tập</h4><a href="#lo-trinh">Lộ trình học</a><a href="#buoi-91001">Học thử miễn phí</a><a href="on-thi/">Thi online</a><a href="#ky-nang">Bản đồ kỹ năng</a></div>
       <div><h4>Về ${esc(C.thuong_hieu)}</h4><a href="#tinh-nang">Tất cả trong một</a><a href="#gioi-thieu">Giáo viên</a><a href="#huong-dan">Hướng dẫn & hỏi đáp</a><a href="#dang-ky">Đăng ký</a></div>
       <div><h4>Liên hệ</h4>${lh.length ? lh.map(([k, v]) => `<span>${k}: ${v}</span>`).join("") : "<span>Để lại số điện thoại ở mục Đăng ký, thầy sẽ gọi lại.</span>"}</div>
     </div>
