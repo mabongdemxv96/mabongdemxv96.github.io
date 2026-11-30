@@ -726,6 +726,20 @@ section[id] { scroll-margin-top: 72px; }
 @media (max-width: 1320px) { .s-bc-nut.trai { left: -8px; } .s-bc-nut.phai { right: -8px; } }
 @media (max-width: 760px) { .s-bc-nut { display: none; } }
 @media (prefers-reduced-motion: reduce) { .s-bc-day { transition-duration: .45s; } }
+.s-nav a.s-nav-moi { color: var(--navy); font-weight: 700; }
+.s-nav a.s-nav-moi::after { content: "MỚI"; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #ffc928; color: #10204a; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+
+/* Đấu trường ôn thi (on-thi/): thẻ mời trên trang chủ */
+.s-dt { margin-top: 32px; position: relative; z-index: 2; }
+.s-dt-the { display: flex; align-items: center; gap: 28px; padding: 26px 32px; border-radius: 20px; text-decoration: none; color: #fff;
+  background: linear-gradient(120deg, #0c1a33 0%, #1f3a68 60%, #2b4f86 100%); box-shadow: 0 18px 50px rgba(12,26,51,.28); border: 1px solid rgba(255,201,40,.35); }
+.s-dt-the:hover { transform: translateY(-2px); transition: transform .2s; }
+.s-dt-chu { flex: 1; }
+.s-dt-nhan { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #ffc928; color: #10204a; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.s-dt h2 { margin: 10px 0 6px; font-size: 28px; line-height: 1.2; color: #fff; }
+.s-dt p { margin: 0; color: #d6e0f0; line-height: 1.55; }
+.s-dt p b { color: #ffc928; }
+@media (max-width: 760px) { .s-dt { margin-top: 22px; } .s-dt-the { flex-direction: column; align-items: flex-start; padding: 22px; } .s-dt h2 { font-size: 23px; } }
 </style>
 <script>
   window.MathJax = {
@@ -754,6 +768,7 @@ section[id] { scroll-margin-top: 72px; }
       <a href="#phu-huynh" data-nav="phu-huynh">Phụ huynh</a>
       <a href="#gioi-thieu" data-nav="gioi-thieu">Giáo viên</a>
       <a href="#lo-trinh" data-nav="lo-trinh">Lộ trình học</a>
+      <a href="on-thi/" class="s-nav-moi">Luyện thi</a>
       <a href="#dang-ky" data-nav="dang-ky" class="s-nav-cta"><svg class="s-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1zM12 8c2-4 6-4 6-1s-6 1-6 1z"/></svg>Học thử miễn phí</a>
     </nav>
   </div>
@@ -1934,6 +1949,12 @@ window.TV9_NHUNG = true;
 
   ${moc.length ? demNguoc() : ""}
 
+  <section class="s-dt"><div class="s-wrap"><a class="s-dt-the" href="on-thi/">
+    <div class="s-dt-chu"><span class="s-dt-nhan">Miễn phí cho mọi học sinh</span>
+      <h2>Đấu trường ôn thi học kì I</h2>
+      <p>Luyện Toán 9 bằng câu hỏi ngẫu nhiên có đếm giờ, xem lời giải ngay sau mỗi câu. Chọn <b>Chạy trốn chó vàng</b> – trả lời sai là bị cắn mông – hoặc <b>Kiểm tra nhanh 10 câu</b> để biết điểm.</p></div>
+    <span class="s-btn gold lg">${ic("play")} Vào chơi ngay</span></a></div></section>
+
   <section class="s-sec" id="khoa-hoc"><div class="s-wrap">
     ${tieuDe("book", "Lộ trình nổi bật", `<a class="s-more" id="s-kh-more" href="#lo-trinh-toan">Xem toàn bộ lộ trình ${ic("arrow")}</a>`)}
     <div class="s-mon-bar">${tabMon()}<p class="s-mon-mo" id="s-mon-mo">${esc(MON.toan.mo)}</p></div>
@@ -2042,7 +2063,7 @@ window.TV9_NHUNG = true;
 
   $("#s-footer").innerHTML = `<div class="s-wrap s-ft">
       <div class="s-ft-brand"><b>${esc(C.thuong_hieu)}</b><p>${esc(C.triet_ly)}</p><p>${esc(C.giao_vien)} · ${esc(C.chuyen_mon)}</p></div>
-      <div><h4>Học tập</h4><a href="#lo-trinh">Lộ trình học</a><a href="#buoi-91001">Học thử miễn phí</a><a href="#ky-nang">Bản đồ kỹ năng</a></div>
+      <div><h4>Học tập</h4><a href="#lo-trinh">Lộ trình học</a><a href="#buoi-91001">Học thử miễn phí</a><a href="on-thi/">Đấu trường ôn thi</a><a href="#ky-nang">Bản đồ kỹ năng</a></div>
       <div><h4>Về ${esc(C.thuong_hieu)}</h4><a href="#tinh-nang">Tất cả trong một</a><a href="#gioi-thieu">Giáo viên</a><a href="#huong-dan">Hướng dẫn & hỏi đáp</a><a href="#dang-ky">Đăng ký</a></div>
       <div><h4>Liên hệ</h4>${lh.length ? lh.map(([k, v]) => `<span>${k}: ${v}</span>`).join("") : "<span>Để lại số điện thoại ở mục Đăng ký, thầy sẽ gọi lại.</span>"}</div>
     </div>
