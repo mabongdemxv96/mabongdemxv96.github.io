@@ -322,6 +322,8 @@ const LUI = { NB: ["NB", "TH"], TH: ["TH", "NB", "VD"], VD: ["VD", "TH", "VDC"],
 const THU = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const KHO = new Map(D.kho.map(q => [q.id, q]));
 const TL = new Map(D.tu_luan.map(b => [b.id, b]));
+const KHO_NN = D.kho.filter(q => !q.dc), TL_NN = D.tu_luan.filter(b => !b.dc);   // đề rút ngẫu nhiên không lấy câu của bộ đề chuẩn
+const DE_CHUAN = D.de_chuan || [];
 
 // ---------------------------------------------------------------- tiện ích
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -388,6 +390,7 @@ function moTaDe(loai, chuong) {
   return M.theo_chuong ? `${M.ten} – Chương ${LA[chuong]}` : M.ten;
 }
 function taoDe(loai, chuong, ma) {
+  if (loai === "dc") { const x = DE_CHUAN.find(d => d.so === ma); return x ? JSON.parse(JSON.stringify({ loai, chuong: null, ma, ten: x.ten, thoi_gian: x.thoi_gian, phan: x.phan, tong: 10, ghi_chu: [] })) : null; }
   const M = D.ma_tran[loai]; if (!M || M.sap_mo) return null;
   const rng = rngTu(ma * 7919 + (chuong || 0) * 104729 + loai.length * 31);
   const dung = new Set(), dangDung = new Set();
@@ -417,11 +420,11 @@ function taoDe(loai, chuong, ma) {
       ds.push({ md, ch, diem });
     }
     if (p.loai === "tl") {
-      const pool = D.tu_luan;
+      const pool = TL_NN;
       const coBai = ds.every(s => pool.some(b => s.ch.includes(b.c)));
       if (!coBai && p.thay_the) {
         const tt = p.thay_the, mds = tt.muc_do || ds.map(s => s.md);
-        const cau = mds.map((md, i) => { const ch = ds[Math.min(i, ds.length - 1)].ch; const q = chon(D.kho.filter(x => x.t === "tln" && ch.includes(x.c)), md); return q && { id: q.id, diem: tt.diem, md: q.md }; }).filter(Boolean);
+        const cau = mds.map((md, i) => { const ch = ds[Math.min(i, ds.length - 1)].ch; const q = chon(KHO_NN.filter(x => x.t === "tln" && ch.includes(x.c)), md); return q && { id: q.id, diem: tt.diem, md: q.md }; }).filter(Boolean);
         phan.push({ ten: p.ten.replace("Tự luận", "Trả lời ngắn (vận dụng)"), loai: "tln", cau });
         continue;
       }
@@ -429,7 +432,7 @@ function taoDe(loai, chuong, ma) {
       phan.push({ ten: p.ten, loai: "tl", cau });
       continue;
     }
-    const cau = ds.map(s => { const q = chon(D.kho.filter(x => x.t === p.loai && s.ch.includes(x.c)), s.md); return q && { id: q.id, diem: s.diem, md: q.md }; }).filter(Boolean);
+    const cau = ds.map(s => { const q = chon(KHO_NN.filter(x => x.t === p.loai && s.ch.includes(x.c)), s.md); return q && { id: q.id, diem: s.diem, md: q.md }; }).filter(Boolean);
     phan.push({ ten: p.ten, loai: p.loai, cau });
   }
   // Kho thiếu câu → chia lại điểm trong phần để tổng phần (và cả đề) vẫn đúng như ma trận.
@@ -576,6 +579,7 @@ function cham(de, S) {
 // ---------------------------------------------------------------- lịch sử
 const LS = () => ls.doc("lich_su", []);
 function luuLS(bai) { const ds = LS().filter(x => x.id !== bai.id); ds.unshift(bai); ls.ghi("lich_su", ds.slice(0, 40)); }
+function diemTotDC(so) { const ds = LS().filter(x => x.loai === "dc" && x.ma === so); return ds.length ? Math.max(...ds.map(x => x.diem)) : null; }
 function diemTot(loai, ch) { const ds = LS().filter(x => x.loai === loai && (x.chuong || null) === (ch || null)); return ds.length ? Math.max(...ds.map(x => x.diem)) : null; }
 function daLam(m) {
   const ngay = m.ngay;
@@ -634,8 +638,16 @@ function trangChu() {
   });
   h += `</div></section>`;
 
+  // bộ đề chuẩn
+  if (DE_CHUAN.length) {
+    h += `<section class="khoi"><h2>Đề chuẩn cuối học kì I</h2><p class="mo">${DE_CHUAN.length} đề cố định soạn sát đề kiểm tra thật: 12 câu trắc nghiệm, 2 câu Đúng/Sai dạng bài toán, 4 câu trả lời ngắn, 3 câu tự luận (0,75 – 0,75 – 1,5 điểm) có ý phân loại. Mỗi đề có lời giải chi tiết sau khi nộp.</p><div class="de-tong">`;
+    DE_CHUAN.forEach(x => { const tot = diemTotDC(x.so);
+      h += `<article class="the-de${tot == null ? "" : " lon"}"><h3>Đề số ${x.so}</h3><div class="cau-truc">90 phút · 21 câu · ${x.phan[3].cau.length} câu tự luận</div>
+        <div class="bd"><span class="sap">${tot != null ? "Cao nhất " + so2(tot) : "Chưa làm"}</span><button class="btn ${tot == null ? "chinh" : "vien"} nho" data-mo='{"loai":"dc","ma":${x.so}}'>${tot == null ? "Làm đề" : "Làm lại"}</button></div></article>`; });
+    h += `</div></section>`;
+  }
   // đề tổng hợp
-  h += `<section class="khoi"><h2>Đề tổng hợp như thi thật</h2><p class="mo">90 phút, cấu trúc Công văn 7991: trắc nghiệm 3 điểm, Đúng/Sai 2 điểm, trả lời ngắn 2 điểm, tự luận 3 điểm.</p><div class="de-tong">`;
+  h += `<section class="khoi"><h2>Đề rút ngẫu nhiên theo ma trận</h2><p class="mo">90 phút, cấu trúc Công văn 7991: trắc nghiệm 3 điểm, Đúng/Sai 2 điểm, trả lời ngắn 2 điểm, tự luận 3 điểm.</p><div class="de-tong">`;
   ["ck1", "gk1", "ck2", "gk2", "v10"].forEach(k => {
     const M = D.ma_tran[k], tot = diemTot(k, null);
     h += `<article class="the-de${k === "ck1" ? " lon" : ""}"><h3>${esc(M.ten)}</h3><div class="cau-truc">${esc(M.sap_mo || M.mo_ta || "")}</div>
@@ -704,11 +716,11 @@ function chuanBi(loai, chuong, maCoDinh, chung) {
       <li>Rời khỏi trang khi đang thi sẽ được ghi lại trong kết quả.</li></ul>
     ${khoa ? `<div class="khoa-gio">${esc(khoa)}</div>` : ""}
     <div class="cb-nut"><button class="btn chinh" data-bd ${khoa ? "disabled" : ""}>Bắt đầu làm bài</button>
-      ${khoa ? `<button class="btn vien" data-khac>Làm đề khác cùng loại</button>` : `<button class="btn vien" data-khac>Đổi mã đề</button>`}
+      ${loai === "dc" ? "" : khoa ? `<button class="btn vien" data-khac>Làm đề khác cùng loại</button>` : `<button class="btn vien" data-khac>Đổi mã đề</button>`}
       <button class="btn vien" data-in>In đề</button><button class="btn vien" data-ve>Quay lại</button></div></div></main>`;
   veTop(); $("#top-ten").onclick = () => hoiTen(() => chuanBi(loai, chuong, maCoDinh, chung)); window.scrollTo(0, 0);
   $("[data-ve]").onclick = () => { location.hash = ""; trangChu(); };
-  $("[data-khac]").onclick = () => chuanBi(loai, chuong, null, null);
+  const khac = $("[data-khac]"); if (khac) khac.onclick = () => chuanBi(loai, chuong, null, null);
   $("[data-in]").onclick = () => inDe(de);
   const bd = $("[data-bd]");
   bd.onclick = () => {
@@ -894,7 +906,7 @@ function ketQua(bai) {
   let kq = cham(de, S);
   const phut = Math.max(1, Math.round((bai.nop - bai.bd) / 60000));
   app.innerHTML = topHTML() + `<main><div class="to-de" id="kq"></div><div class="wrap no-print" style="text-align:center;margin:-20px 0 36px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-    ${de.loai !== "luyen" ? `<button class="btn chinh" data-moi>Làm đề mới cùng loại</button>` : ""}<button class="btn vien" data-luyen>Luyện lại câu sai</button><button class="btn vien" data-ve>Về phòng thi</button></div></main>`;
+    ${de.loai === "dc" ? `<button class="btn chinh" data-moi>Làm đề chuẩn số ${de.ma % DE_CHUAN.length + 1}</button>` : de.loai !== "luyen" ? `<button class="btn chinh" data-moi>Làm đề mới cùng loại</button>` : ""}<button class="btn vien" data-luyen>Luyện lại câu sai</button><button class="btn vien" data-ve>Về phòng thi</button></div></main>`;
   veTop(); $("#top-ten").onclick = () => hoiTen();
   const veKQ = (loc = "tat") => {
     kq = cham(de, S);
@@ -969,7 +981,7 @@ function ketQua(bai) {
   };
   veKQ();
   $("[data-ve]").onclick = () => { location.hash = ""; trangChu(); };
-  const moi = $("[data-moi]"); if (moi) moi.onclick = () => chuanBi(de.loai, de.chuong, null, null);
+  const moi = $("[data-moi]"); if (moi) moi.onclick = () => de.loai === "dc" ? chuanBi("dc", null, de.ma % DE_CHUAN.length + 1, null) : chuanBi(de.loai, de.chuong, null, null);
   $("[data-luyen]").onclick = () => {
     const sai = cham(de, S).sai;
     if (!sai.length) { toast("Không có câu trắc nghiệm, Đúng/Sai, trả lời ngắn nào bị sai."); return; }
@@ -985,6 +997,7 @@ const q = new URLSearchParams(location.search);
 const dl = ls.doc("dang_lam", null);
 if (dl && location.hash === "#thi" && (dl.han === 0 || dl.han > Date.now())) phongThi(dl);
 else if (dl && dl.han && dl.han <= Date.now()) { nopBai(dl); }
+else if (q.get("de") === "dc" && q.get("ma")) chuanBi("dc", null, +q.get("ma"), null);
 else if (q.get("de") && D.ma_tran[q.get("de")]) chuanBi(q.get("de"), q.get("chuong") ? +q.get("chuong") : null, q.get("ma") ? +q.get("ma") : null, null);
 else trangChu();
 })();
