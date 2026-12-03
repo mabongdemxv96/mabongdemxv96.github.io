@@ -465,7 +465,7 @@ mjx-container { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 </head>
 <body>
 <div id="app"></div>
-<script src="de-thi.js?v=7df7045b"></script>
+<script src="de-thi.js?v=fdf0c422"></script>
 <script>
 (() => {
 "use strict";
@@ -482,6 +482,7 @@ const KHO = new Map(D.kho.map(q => [q.id, q]));
 const TL = new Map(D.tu_luan.map(b => [b.id, b]));
 const KHO_NN = D.kho.filter(q => !q.dc), TL_NN = D.tu_luan.filter(b => !b.dc);   // đề rút ngẫu nhiên không lấy câu của bộ đề chuẩn
 const DE_CHUAN = D.de_chuan || [];
+const DE_THAY = D.de_thay || [], BO_THAY = D.bo_thay || [];   // đề thầy giao (thầy gửi PDF → chuyển thành dữ liệu)
 
 // ---------------------------------------------------------------- tiện ích
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -795,7 +796,7 @@ async function layDiemThay(maBai) {
   } catch (e) {}
 }
 // Bảng xếp hạng một đề cố định (đề chuẩn, đề chung theo lịch): lần làm đầu tiên của mỗi bạn.
-const coXepHang = de => de && de.ma && (de.loai === "dc" || D.lich.muc.some(m => m.ma === de.ma && m.de === de.loai));
+const coXepHang = de => de && de.ma && (de.loai === "dc" || de.loai === "dt" || D.lich.muc.some(m => m.ma === de.ma && m.de === de.loai));
 async function veXepHang(el, loai, ma) {
   if (!el) return;
   if (!D.may_chu) { el.remove(); return; }
@@ -819,7 +820,7 @@ function hopXepHang(loai, ma, ten) {
 }
 
 // ---------------------------------------------------------------- THẦY: quản lý lớp (học sinh, gói, hiệu quả), chấm bài
-const tenLoai = l => (D.ma_tran[l] && D.ma_tran[l].ten) || { dc: "Đề chuẩn", luyen: "Luyện lại câu sai" }[l] || l;
+const tenLoai = l => (D.ma_tran[l] && D.ma_tran[l].ten) || { dc: "Đề chuẩn", dt: "Đề thầy giao", luyen: "Luyện lại câu sai" }[l] || l;
 const ngayGio = s => s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
 const ngayNgan = s => s ? ngayVN(new Date(s)) : "—";
 const diemHien = x => x == null ? "—" : so2(Number(x));
@@ -1150,6 +1151,7 @@ function moTaDe(loai, chuong) {
   return M.theo_chuong ? `${M.ten} – Chương ${LA[chuong]}` : M.ten;
 }
 function taoDe(loai, chuong, ma) {
+  if (loai === "dt") { const x = DE_THAY.find(d => d.so === ma); return x ? JSON.parse(JSON.stringify({ loai, chuong: null, ma, ten: x.ten, thoi_gian: x.thoi_gian, phan: x.phan, tong: 10, ghi_chu: [] })) : null; }
   if (loai === "dc") { const x = DE_CHUAN.find(d => d.so === ma); return x ? JSON.parse(JSON.stringify({ loai, chuong: null, ma, ten: x.ten, thoi_gian: x.thoi_gian, phan: x.phan, tong: 10, ghi_chu: [] })) : null; }
   const M = D.ma_tran[loai]; if (!M || M.sap_mo) return null;
   const rng = rngTu(ma * 7919 + (chuong || 0) * 104729 + loai.length * 31);
@@ -1340,7 +1342,9 @@ function cham(de, S) {
 // ---------------------------------------------------------------- lịch sử
 const LS = () => ls.doc("lich_su", []);
 function luuLS(bai) { const ds = LS().filter(x => x.id !== bai.id); ds.unshift(bai); ls.ghi("lich_su", ds.slice(0, 40)); guiKQSau(bai); }
-function diemTotDC(so) { const ds = LS().filter(x => x.loai === "dc" && x.ma === so); return ds.length ? Math.max(...ds.map(x => x.diem)) : null; }
+// đề tiếp theo trong cùng bộ đề thầy giao (null nếu là đề cuối)
+function deTiepDT(so) { const x = DE_THAY.find(d => d.so === so), bo = x && BO_THAY.find(b => b.ma === x.bo); if (!bo) return null; const i = bo.de.indexOf(so); return bo.de[i + 1] || null; }
+function diemTotDC(so, loai = "dc") { const ds = LS().filter(x => x.loai === loai && x.ma === so); return ds.length ? Math.max(...ds.map(x => x.diem)) : null; }
 function diemTot(loai, ch) { const ds = LS().filter(x => x.loai === loai && (x.chuong || null) === (ch || null)); return ds.length ? Math.max(...ds.map(x => x.diem)) : null; }
 function daLam(m) {
   const ngay = m.ngay;
@@ -1400,6 +1404,14 @@ function trangChu() {
   });
   h += `</div></section>`;
 
+  // đề thầy giao
+  BO_THAY.forEach(bo => {
+    h += `<section class="khoi"><h2>${esc(bo.ten)}</h2><p class="mo"><span class="nhan qt" style="margin:0 6px 0 0">Đề thầy giao</span>${esc(bo.mo_ta)}${bo.nguon ? ` Nguồn: ${esc(bo.nguon)}.` : ""}</p><div class="de-tong">`;
+    bo.de.forEach(so => { const x = DE_THAY.find(d => d.so === so); if (!x) return; const tot = diemTotDC(so, "dt"), nCau = x.phan.reduce((s, p) => s + p.cau.length, 0);
+      h += `<article class="the-de${tot == null ? "" : " lon"}"><h3>Đề số ${x.so_bo}</h3><div class="cau-truc">${x.thoi_gian} phút · ${nCau} câu</div>
+        <div class="bd"><span class="sap">${tot != null ? "Cao nhất " + so2(tot) : "Chưa làm"}</span><span style="display:flex;gap:6px">${D.may_chu ? `<button class="btn vien nho" data-bxh-dt="${so}" data-ten="${esc(x.ten)}" title="Bảng xếp hạng">Xếp hạng</button>` : ""}<button class="btn ${tot == null ? "chinh" : "vien"} nho" data-mo='{"loai":"dt","ma":${so}}'>${tot == null ? "Làm đề" : "Làm lại"}</button></span></div></article>`; });
+    h += `</div></section>`;
+  });
   // bộ đề chuẩn
   if (DE_CHUAN.length) {
     h += `<section class="khoi"><h2>Đề chuẩn cuối học kì I</h2><p class="mo">${DE_CHUAN.length} đề cố định soạn sát đề kiểm tra thật: 12 câu trắc nghiệm, 2 câu Đúng/Sai dạng bài toán, 4 câu trả lời ngắn, 3 câu tự luận (0,75 – 0,75 – 1,5 điểm) có ý phân loại. Mỗi đề có lời giải chi tiết sau khi nộp.</p><div class="de-tong">`;
@@ -1438,6 +1450,7 @@ function trangChu() {
 
   $$("[data-dn]").forEach(b => b.onclick = () => dangNhap());
   $$("[data-bxh]").forEach(b => b.onclick = () => hopXepHang("dc", +b.dataset.bxh, "Đề chuẩn số " + b.dataset.bxh));
+  $$("[data-bxh-dt]").forEach(b => b.onclick = () => hopXepHang("dt", +b.dataset.bxhDt, b.dataset.ten));
   $$("[data-mo]").forEach(b => b.onclick = () => { const o = JSON.parse(b.dataset.mo); chuanBi(o.loai, o.chuong, o.ma, o.gio ? { gio: o.gio, ngay: o.ngay } : null); });
   $$("[data-xem-kq]").forEach(b => b.onclick = () => ketQua(LS().find(x => x.id === b.dataset.xemKq)));
   const tiep = $("[data-tiep]"); if (tiep) tiep.onclick = () => phongThi(dl);
@@ -1481,12 +1494,12 @@ function chuanBi(loai, chuong, maCoDinh, chung) {
     <ul class="quy-che">
       <li>Thời gian ${de.thoi_gian} phút, đồng hồ chạy liên tục kể cả khi em thoát trang; hết giờ máy tự nộp bài.</li>
       <li>Được dùng máy tính cầm tay, giấy nháp. Phần tự luận trình bày ra giấy như thi thật.</li>
-      <li>Có ${nVDC} câu/bài vận dụng cao để phân loại – làm chắc phần dễ trước, câu khó để sau.</li>
+      ${nVDC ? `<li>Có ${nVDC} câu/bài vận dụng cao để phân loại – làm chắc phần dễ trước, câu khó để sau.</li>` : ""}
       <li>Rời khỏi trang khi đang thi sẽ được ghi lại trong kết quả.</li></ul>
     ${khoa ? `<div class="khoa-gio">${esc(khoa)}</div>` : ""}
     ${D.may_chu && !MC.user ? `<div class="mo-khoa" style="font-family:var(--sans)"><p><b>Em chưa đăng nhập.</b><small>Vẫn làm bài được, nhưng điểm chỉ lưu trên máy này${de.phan.some(p => p.loai === "tl") ? ", không gửi được ảnh bài tự luận cho thầy chấm" : ""}${coXepHang(de) ? " và không vào bảng xếp hạng" : ""}.</small></p>${nutDN("Đăng nhập rồi làm bài")}</div>` : ""}
     <div class="cb-nut"><button class="btn chinh" data-bd ${khoa ? "disabled" : ""}>Bắt đầu làm bài</button>
-      ${loai === "dc" ? "" : khoa ? `<button class="btn vien" data-khac>Làm đề khác cùng loại</button>` : `<button class="btn vien" data-khac>Đổi mã đề</button>`}
+      ${loai === "dc" || loai === "dt" ? "" : khoa ? `<button class="btn vien" data-khac>Làm đề khác cùng loại</button>` : `<button class="btn vien" data-khac>Đổi mã đề</button>`}
       <button class="btn vien" data-in>In đề</button><button class="btn vien" data-ve>Quay lại</button></div></div></main>`;
   veTop(); const tt = $("#top-ten"); if (tt) tt.onclick = () => hoiTen(() => chuanBi(loai, chuong, maCoDinh, chung)); window.scrollTo(0, 0);
   const dn = $("[data-dn]"); if (dn) dn.onclick = () => dangNhap({ loai, chuong, ma: de.ma, chung });
@@ -1828,7 +1841,7 @@ function ketQua(bai) {
   let kq = cham(de, S);
   const phut = Math.max(1, Math.round((bai.nop - bai.bd) / 60000));
   app.innerHTML = topHTML() + `<main><div class="to-de" id="kq"></div><div class="wrap no-print" style="text-align:center;margin:-20px 0 36px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-    ${de.loai === "dc" ? `<button class="btn chinh" data-moi>Làm đề chuẩn số ${de.ma % DE_CHUAN.length + 1}</button>` : de.loai !== "luyen" ? `<button class="btn chinh" data-moi>Làm đề mới cùng loại</button>` : ""}<button class="btn vien" data-luyen>Luyện lại câu sai</button><button class="btn vien" data-ve>Về phòng thi</button></div></main>`;
+    ${de.loai === "dt" ? (deTiepDT(de.ma) ? `<button class="btn chinh" data-moi>Làm đề tiếp theo</button>` : "") : de.loai === "dc" ? `<button class="btn chinh" data-moi>Làm đề chuẩn số ${de.ma % DE_CHUAN.length + 1}</button>` : de.loai !== "luyen" ? `<button class="btn chinh" data-moi>Làm đề mới cùng loại</button>` : ""}<button class="btn vien" data-luyen>Luyện lại câu sai</button><button class="btn vien" data-ve>Về phòng thi</button></div></main>`;
   veTop();
   const veKQ = (loc = "tat") => {
     kq = cham(de, S);
@@ -1877,7 +1890,7 @@ function ketQua(bai) {
   veKQ();
   if (MC.user) layDiemThay(bai.id).then(() => { const t = MC.nop[bai.id]; if (t && location.hash === "#ket-qua" && JSON.stringify(t) !== daThay) veKQ(); });
   $("[data-ve]").onclick = () => { location.hash = ""; trangChu(); };
-  const moi = $("[data-moi]"); if (moi) moi.onclick = () => de.loai === "dc" ? chuanBi("dc", null, de.ma % DE_CHUAN.length + 1, null) : chuanBi(de.loai, de.chuong, null, null);
+  const moi = $("[data-moi]"); if (moi) moi.onclick = () => de.loai === "dt" ? chuanBi("dt", null, deTiepDT(de.ma), null) : de.loai === "dc" ? chuanBi("dc", null, de.ma % DE_CHUAN.length + 1, null) : chuanBi(de.loai, de.chuong, null, null);
   $("[data-luyen]").onclick = () => {
     const sai = cham(de, S).sai;
     if (!sai.length) { toast("Không có câu trắc nghiệm, Đúng/Sai, trả lời ngắn nào bị sai."); return; }
@@ -1895,6 +1908,7 @@ const dl = ls.doc("dang_lam", null);
 if (dl && location.hash === "#thi" && (dl.han === 0 || dl.han > Date.now())) phongThi(dl);
 else if (dl && dl.han && dl.han <= Date.now()) { nopBai(dl); }
 else if (q.get("de") === "dc" && q.get("ma")) chuanBi("dc", null, +q.get("ma"), null);
+else if (q.get("de") === "dt" && q.get("ma")) chuanBi("dt", null, +q.get("ma"), null);
 else if (q.get("de") && D.ma_tran[q.get("de")]) chuanBi(q.get("de"), q.get("chuong") ? +q.get("chuong") : null, q.get("ma") ? +q.get("ma") : null, null);
 else trangChu();
 })();
