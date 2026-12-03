@@ -527,6 +527,10 @@ function khoiTaoMC() {
   });
   MC.sb.auth.getSession().finally(() => {
     MC.biet = true; const f = MC.sauBiet; MC.sauBiet = null; if (f) setTimeout(f, 0);
+    // từ trang chủ: phong-thi/?dk=1 mở mục Đăng ký, ?dn=1 mở mục Đăng nhập
+    const qq = new URLSearchParams(location.search), mo = qq.has("dk") ? "dk" : qq.has("dn") ? "dn" : null;
+    if (mo) { qq.delete("dk"); qq.delete("dn"); history.replaceState(null, "", location.pathname + (qq.toString() ? "?" + qq : "") + location.hash);
+      if (!MC.user) setTimeout(() => dangNhap(null, mo), 0); }
     const q = new URLSearchParams(location.search);
     if (q.has("code") || q.has("error")) {
       if (q.has("error")) toast("Chưa đăng nhập được: " + (q.get("error_description") || q.get("error")), true);
