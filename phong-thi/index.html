@@ -386,6 +386,11 @@ mjx-container { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .cb-bang th { background: #f5f7fb; }
 .quy-che { font-family: var(--sans); font-size: 14.5px; background: #f7f8fb; border-radius: 12px; padding: 12px 16px; }
 .quy-che li { margin: 3px 0; }
+.quy-che li.quy-nghiem { color: #9b1c1c; }
+.dong-y { display: flex; gap: 8px; align-items: flex-start; font-family: var(--sans); font-size: 14.5px; margin: 12px 0 0; cursor: pointer; }
+.dong-y input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.bai-huy { font-family: var(--sans); font-size: 14.5px; background: #fdecec; border: 1px solid #f0b4b4; color: #7f1d1d; border-radius: 12px; padding: 12px 16px; margin: 0 0 14px; }
+html.dang-thi, html.dang-thi body { overscroll-behavior-y: contain; }   /* chặn kéo xuống tải lại trang trên điện thoại khi đang thi */
 .cb-nut { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; font-family: var(--sans); }
 .khoa-gio { font-family: var(--sans); background: var(--gold-soft); border: 1px solid #e9c95a; border-radius: 12px; padding: 12px 16px; margin-top: 14px; }
 
@@ -1041,7 +1046,7 @@ async function veBaiHS(noi, uid, maBai) {
   if (thieu.length) { noi.innerHTML = quay + `<div class="ls"><div class="rong">Đề này có ${thieu.length} câu đã bị sửa hoặc bỏ khỏi ngân hàng nên không dựng lại được từng câu. Điểm học sinh đạt: <b>${so2(Number(r1.data.diem))}</b>.</div></div>`; ganNut(); return; }
   const S = { tn: bai.tn || {}, ds: bai.ds || {}, tln: bai.tln || {}, tl: bai.tl || {}, co: bai.co || [], bo: {}, tuCham: bai.tuCham || {} };
   const kq = cham(de, S), nop = r2.data && r2.data[0];
-  const diem = diemChinh(kq, nop), phut = Math.max(1, Math.round(((bai.nop || 0) - (bai.bd || 0)) / 60000));
+  const diem = diemCuoi(bai, kq, nop), phut = Math.max(1, Math.round(((bai.nop || 0) - (bai.bd || 0)) / 60000));
   // bảng từng câu
   let dung = 0, sai = 0, mot = 0, trong = 0;
   const oCau = de.phan.map((p, pi) => `<div class="bct-phan"><div class="bct-ten"><b>${esc(p.ten.split(".")[0])}</b> <small>${esc((p.ten.split(".").slice(1).join(".") || "").trim())}</small> <span>${so2(kq.phan[pi].dat)}/${so2(kq.phan[pi].toi)} điểm</span></div>
@@ -1059,6 +1064,7 @@ async function veBaiHS(noi, uid, maBai) {
     <div class="bct-dau"><div><h3>${esc(de.ten)}</h3><div class="tt">${esc(ten)}${hs.lop ? " · Lớp " + esc(hs.lop) : ""} · Mã đề ${de.ma || "—"} · ${bai.ngay ? ngayVN(docNgay(bai.ngay)) : ""} · làm ${phut} phút${de.thoi_gian ? "/" + de.thoi_gian : ""} · rời phòng ${bai.roi || 0} lần</div>
       <div class="tt">Máy chấm ${so2(kq.may)}${kq.tuChamToiDa ? ` · tự luận: ${nop && nop.diem_thay != null ? `thầy chấm ${so2(Number(nop.diem_thay))}` : `học sinh tự chấm ${so2(kq.tuCham)}`}/${so2(kq.tuChamToiDa)}` : ""} · câu phân loại ${so2(kq.pl[0])}/${so2(kq.pl[1])}</div></div>
       <div class="bct-diem"><b>${so2(diem)}</b><small>${xepLoai(diem)}</small></div></div>
+    ${bai.huy ? `<div class="bai-huy" style="margin:10px 0"><b>Bài bị tính 0 điểm</b>: học sinh rời khỏi phòng thi (${esc(LY_DO_ROI[bai.huy.ly_do] || "rời trang")}) sau ${Math.max(1, Math.round((bai.huy.luc - (bai.bd || bai.huy.luc)) / 60000))} phút. Bảng dưới là các câu đã làm trước lúc rời phòng (máy chấm được ${so2(kq.may)} điểm).</div>` : ""}
     <div class="bct-dem"><span class="dung">${dung} đúng</span><span class="mot">${mot} đúng một phần</span><span class="sai">${sai} sai</span><span class="trong">${trong} bỏ trống</span></div>
     ${oCau}<p class="tt" style="margin:6px 0 0">Bấm vào ô số để tới câu đó. Số nhỏ là điểm đạt được.</p>
     ${anh}</div>
@@ -1364,7 +1370,7 @@ function trangChu() {
   const conGio = dl && dl.han ? dl.han - Date.now() : 0;
 
   let h = topHTML() + `<main class="wrap">`;
-  if (dl && (dl.han === 0 || conGio > 0)) {
+  if (dl && !THI_NGHIEM && (dl.han === 0 || conGio > 0)) {
     h += `<div class="tiep"><b>Em đang làm dở: ${esc(dl.de.ten)}${dl.han ? ` – còn ${Math.ceil(conGio / 60000)} phút` : ""}.</b><span class="sp"></span>
       <button class="btn chinh nho" data-tiep>Vào làm tiếp</button><button class="btn vien nho" data-bo-dl>Nộp bài luôn</button></div>`;
   }
@@ -1492,10 +1498,11 @@ function chuanBi(loai, chuong, maCoDinh, chung) {
   app.innerHTML = topHTML() + `<main><div class="to-de">${dauDe(de)}
     <table class="cb-bang"><thead><tr><th>Phần</th><th>Số câu</th><th>Điểm</th></tr></thead><tbody>${bang}</tbody></table>
     <ul class="quy-che">
-      <li>Thời gian ${de.thoi_gian} phút, đồng hồ chạy liên tục kể cả khi em thoát trang; hết giờ máy tự nộp bài.</li>
+      <li>Thời gian ${de.thoi_gian} phút${THI_NGHIEM ? "" : ", đồng hồ chạy liên tục kể cả khi em thoát trang"}; hết giờ máy tự nộp bài.</li>
       <li>Được dùng máy tính cầm tay, giấy nháp. Phần tự luận trình bày ra giấy như thi thật.</li>
       ${nVDC ? `<li>Có ${nVDC} câu/bài vận dụng cao để phân loại – làm chắc phần dễ trước, câu khó để sau.</li>` : ""}
-      <li>Rời khỏi trang khi đang thi sẽ được ghi lại trong kết quả.</li></ul>
+      ${THI_NGHIEM ? `<li class="quy-nghiem"><b>Thi nghiêm túc: rời khỏi phòng thi là bị tính 0 điểm.</b> Chuyển sang tab hoặc ứng dụng khác, tắt hay khoá màn hình, tải lại hoặc đóng trang, bấm quay lại, chuyển sang cửa sổ khác trên máy tính – máy nộp bài ngay với 0 điểm. Riêng bấm nút 📷 chụp ảnh bài tự luận thì không sao. Em tắt thông báo, để máy đủ pin trước khi bắt đầu.</li>` : `<li>Rời khỏi trang khi đang thi sẽ được ghi lại trong kết quả.</li>`}</ul>
+    ${THI_NGHIEM ? `<label class="dong-y"><input type="checkbox" data-dong-y> Em đã đọc và đồng ý: rời khỏi phòng thi thì bài bị tính 0 điểm.</label>` : ""}
     ${khoa ? `<div class="khoa-gio">${esc(khoa)}</div>` : ""}
     ${D.may_chu && !MC.user ? `<div class="mo-khoa" style="font-family:var(--sans)"><p><b>Em chưa đăng nhập.</b><small>Vẫn làm bài được, nhưng điểm chỉ lưu trên máy này${de.phan.some(p => p.loai === "tl") ? ", không gửi được ảnh bài tự luận cho thầy chấm" : ""}${coXepHang(de) ? " và không vào bảng xếp hạng" : ""}.</small></p>${nutDN("Đăng nhập rồi làm bài")}</div>` : ""}
     <div class="cb-nut"><button class="btn chinh" data-bd ${khoa ? "disabled" : ""}>Bắt đầu làm bài</button>
@@ -1506,7 +1513,8 @@ function chuanBi(loai, chuong, maCoDinh, chung) {
   $("[data-ve]").onclick = () => { location.hash = ""; trangChu(); };
   const khac = $("[data-khac]"); if (khac) khac.onclick = () => chuanBi(loai, chuong, null, null);
   $("[data-in]").onclick = () => inDe(de);
-  const bd = $("[data-bd]");
+  const bd = $("[data-bd]"), dy = $("[data-dong-y]");
+  if (dy && !khoa) { bd.disabled = true; dy.onchange = () => { bd.disabled = !dy.checked; }; }
   bd.onclick = () => {
     const bat = () => batDau(de);
     if (!HS.ten) hoiTen(bat); else bat();
@@ -1547,7 +1555,7 @@ function trangThaiCau(S, p, c) {
 }
 function phongThi(S) {
   location.hash = "thi";
-  window.__S = S;
+  window.__S = S; document.documentElement.classList.add("dang-thi"); giuManHinh();
   const de = S.de;
   const coAnh = de.phan.some(p => p.loai === "tl");
   app.innerHTML = `<div class="thanh-thi"><div class="wrap"><div class="ten-de"><b>${esc(de.ten)}</b><small>Mã đề ${de.ma || "—"} · ${esc(HS.ten || "")}</small></div><div class="sp"></div>
@@ -1625,14 +1633,54 @@ function phongThi(S) {
   $("#nop").onclick = () => xacNhanNop(S);
   window.scrollTo(0, 0);
 }
+// ---------------------------------------------------------------- CHẾ ĐỘ THI NGHIÊM
+// Thầy yêu cầu (03/12/2026): đang làm bài mà rời khỏi phòng thi (chuyển tab, mở ứng dụng khác, tắt/khoá màn hình,
+// tải lại hay đóng trang, bấm quay lại, sang cửa sổ khác trên máy tính quá 3 giây) thì bài bị nộp ngay và tính 0 điểm.
+// Ngoại lệ duy nhất: em bấm nút 📷 để chụp/chọn ảnh bài tự luận (máy mở camera hoặc hộp chọn tệp).
+// Đặt THI_NGHIEM = false để quay về cách cũ (chỉ đếm số lần rời phòng).
+const THI_NGHIEM = true;
+const LY_DO_ROI = { an_trang: "chuyển sang ứng dụng/tab khác, khoá màn hình hoặc đóng trang", cua_so: "chuyển sang cửa sổ khác",
+                    quay_lai: "bấm quay lại / rời trang làm bài" };
+const dangChup = () => !!(window.__dangChup && Date.now() - window.__dangChup < 120000);
+const dangThi = () => location.hash === "#thi" && !!ls.doc("dang_lam", null);
+function roiPhong(lyDo) {
+  const S = ls.doc("dang_lam", null); if (!S || S.huy) return;
+  S.roi = (S.roi || 0) + 1;
+  if (!THI_NGHIEM) {
+    ls.ghi("dang_lam", S); if (window.__S) window.__S.roi = S.roi;
+    setTimeout(() => toast(`Em vừa rời phòng thi (lần ${S.roi}). Số lần rời phòng được ghi vào kết quả.`, true), 300);
+    return;
+  }
+  S.huy = { ly_do: lyDo, luc: Date.now() }; ls.ghi("dang_lam", S);
+  if (window.__S) Object.assign(window.__S, { roi: S.roi, huy: S.huy });
+  nopBai(S);
+}
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "hidden" || location.hash !== "#thi") return;
-  if (window.__dangChup && Date.now() - window.__dangChup < 120000) return;   // đang mở camera chụp bài làm
-  const S = ls.doc("dang_lam", null); if (!S) return;
-  S.roi = (S.roi || 0) + 1; ls.ghi("dang_lam", S);
-  if (window.__S) window.__S.roi = S.roi;
-  setTimeout(() => toast(`Em vừa rời phòng thi (lần ${S.roi}). Số lần rời phòng được ghi vào kết quả.`, true), 300);
+  if (document.visibilityState === "visible") {   // quay lại sau khi chụp ảnh: hết miễn trừ (đã có ảnh hoặc đã huỷ chọn)
+    if (ls.doc("vua_huy", null)) ls.xoa("vua_huy");   // em quay lại tab: trang đang hiện kết quả 0 điểm rồi
+    if (window.__dangChup) setTimeout(() => { window.__dangChup = 0; }, 2000);
+    if (location.hash === "#thi") giuManHinh();
+    return;
+  }
+  if (location.hash !== "#thi" || dangChup()) return;
+  roiPhong("an_trang");
 });
+let hoanRoi = null;
+window.addEventListener("blur", () => {   // máy tính: chuyển sang cửa sổ khác (tab vẫn hiện)
+  if (!THI_NGHIEM || !matchMedia("(pointer: fine)").matches || !dangThi() || dangChup()) return;
+  clearTimeout(hoanRoi);
+  hoanRoi = setTimeout(() => { if (!document.hasFocus() && document.visibilityState === "visible" && dangThi() && !dangChup() && !(Date.now() - (window.__hoiRoi || 0) < 15000)) roiPhong("cua_so"); }, 3000);
+});
+window.addEventListener("focus", () => { clearTimeout(hoanRoi); if (window.__dangChup) setTimeout(() => { window.__dangChup = 0; }, 2000); });
+window.addEventListener("beforeunload", e => {   // hỏi lại trước khi tải lại / đóng trang (tránh lỡ tay)
+  if (!THI_NGHIEM || !dangThi()) return;
+  window.__hoiRoi = Date.now(); e.preventDefault(); e.returnValue = "Rời trang bây giờ bài thi sẽ bị tính 0 điểm.";
+});
+let KHOA_MH = null;
+async function giuManHinh() {   // giữ màn hình luôn sáng khi đang thi để máy không tự khoá
+  try { if (navigator.wakeLock && !KHOA_MH && document.visibilityState === "visible") { KHOA_MH = await navigator.wakeLock.request("screen"); KHOA_MH.addEventListener("release", () => { KHOA_MH = null; }); } } catch (e) {}
+}
+function thaManHinh() { try { if (KHOA_MH) KHOA_MH.release(); } catch (e) {} KHOA_MH = null; }
 function xacNhanNop(S0) {
   const S = Object.assign(ls.doc("dang_lam", {}), { anh: S0.anh });
   const thieu = [], co = [];
@@ -1650,14 +1698,16 @@ function xacNhanNop(S0) {
   $("[data-ok]", h).onclick = () => { h.remove(); nopBai(S); };
 }
 async function nopBai(S) {
-  clearInterval(TICK);
+  clearInterval(TICK); clearTimeout(hoanRoi); thaManHinh(); document.documentElement.classList.remove("dang-thi");
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
-  const kq = cham(S.de, S);
+  const kq = cham(S.de, S), huy = S.huy || null;
   const bai = { id: S.id, loai: S.de.loai, chuong: S.de.chuong, ma: S.de.ma, ten: S.de.ten, de: S.de, ngay: ngayISO(new Date(S.bd)),
-                bd: S.bd, nop: Math.min(Date.now(), S.han || Date.now()), roi: S.roi || 0,
-                tn: S.tn, ds: S.ds, tln: S.tln, tl: S.tl, co: S.co, tuCham: {}, diem: kq.tong, may: kq.may, tcMax: kq.tuChamToiDa, ch: kq.ch, anhGui: 0 };
+                bd: S.bd, nop: Math.min(huy ? huy.luc : Date.now(), S.han || Date.now()), roi: S.roi || 0,
+                tn: S.tn, ds: S.ds, tln: S.tln, tl: S.tl, co: S.co, tuCham: {}, diem: huy ? 0 : kq.tong, may: huy ? 0 : kq.may,
+                tcMax: kq.tuChamToiDa, ch: huy ? {} : kq.ch, anhGui: 0, huy };
   luuLS(bai);
   ls.xoa("dang_lam"); window.__S = null;
+  if (huy) { if (document.visibilityState === "hidden") ls.ghi("vua_huy", bai.id); guiKQ([bai]); ketQua(bai); return; }   // bài bị huỷ: không gửi ảnh cho thầy chấm
   if (MC.user && S.qr && Object.keys(S.qr).length) bai.anhGui = await guiAnhQR(bai, S);
   else if (MC.user && (S.anh || []).length) bai.anhGui = await guiAnh(bai, S.anh);
   if (bai.anhGui) luuLS(bai);
@@ -1724,7 +1774,7 @@ async function ganAnhTL(S) {
       tt.textContent = "Chưa có ảnh (không bắt buộc)";
       if (!dt) veQR(el, S.qr[cau]);
     } catch (e) { tt.textContent = "Chưa gửi ảnh được: " + loiVN(e); $(".anh-tl-than", el).remove(); continue; }
-    $("[data-nut-chup]", el).addEventListener("click", () => { window.__dangChup = Date.now(); });
+    $("[data-nut-chup]", el).addEventListener("click", () => { window.__dangChup = Date.now(); const x = ls.doc("dang_lam", null); if (x) { x.chup = window.__dangChup; ls.ghi("dang_lam", x); } });
     $("[data-chup]", el).onchange = async e => {
       const files = [...e.target.files].slice(0, 10); e.target.value = ""; window.__dangChup = 0;
       if (!files.length) return;
@@ -1832,6 +1882,8 @@ function danhDauBai(goc, de, S, kq, loc, chiXem) {
 }
 // Thầy đã chấm phần chứng minh thì điểm thầy thay cho phần học sinh tự chấm.
 const diemChinh = (kq, thay) => thay && thay.diem_thay != null ? Math.min(10, kq.may + Number(thay.diem_thay)) : kq.tong;
+const diemCuoi = (bai, kq, thay) => bai && bai.huy ? 0 : diemChinh(kq, thay);
+const thongBaoHuy = bai => !bai.huy ? "" : `<div class="bai-huy"><b>Bài bị tính 0 điểm</b> vì em đã rời khỏi phòng thi (${esc(LY_DO_ROI[bai.huy.ly_do] || "rời trang")}) lúc ${new Date(bai.huy.luc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}, sau ${Math.max(1, Math.round((bai.huy.luc - bai.bd) / 60000))} phút làm bài. Phần dưới chỉ để em xem lại đáp án.</div>`;
 function ketQua(bai) {
   if (!bai) { trangChu(); return; }
   location.hash = "ket-qua";
@@ -1846,8 +1898,8 @@ function ketQua(bai) {
   const veKQ = (loc = "tat") => {
     kq = cham(de, S);
     const coTuCham = kq.tuChamToiDa > 0, thay = MC.nop[bai.id];
-    const diemBai = diemChinh(kq, thay);
-    bai.diem = diemBai; bai.ch = kq.ch; bai.tuCham = S.tuCham; luuLS(bai);
+    const diemBai = diemCuoi(bai, kq, thay);
+    bai.diem = diemBai; bai.ch = bai.huy ? {} : kq.ch; bai.tuCham = S.tuCham; luuLS(bai);
     const md = ["NB", "TH", "VD", "VDC"].filter(m => kq.md[m]).map(m => `<tr><td>${TEN_MD[m]}</td><td class="r">${so2(kq.md[m][0])}/${so2(kq.md[m][1])}</td><td><div class="thanh"><i style="width:${100 * kq.md[m][0] / kq.md[m][1]}%"></i></div></td></tr>`).join("");
     const ch = Object.keys(kq.ch).sort((a, b) => a - b).map(c => `<tr><td>Chương ${LA[c]} · ${esc(D.chuong[c].ngan)}</td><td class="r">${so2(kq.ch[c][0])}/${so2(kq.ch[c][1])}</td><td><div class="thanh"><i style="width:${100 * kq.ch[c][0] / kq.ch[c][1]}%"></i></div></td></tr>`).join("");
     // gợi ý ôn: dạng mất nhiều điểm nhất
@@ -1861,12 +1913,13 @@ function ketQua(bai) {
       .map(([k, v]) => `<li><b>${esc(k)}</b> (mất ${so2(v.lost)} điểm) – ${v.b && D.buoi[v.b] ? `xem lại <a href="../#buoi-${v.b}">${esc(D.buoi[v.b])}</a>` : `làm thêm <a href="#" data-mo15="${v.c}">kiểm tra 15 phút Chương ${LA[v.c]}</a>`}</li>`).join("");
     let h = `<div class="kq-dau"><div><h2>${esc(de.ten)}</h2><p>${esc(HS.ten || "")}${HS.lop ? " · Lớp " + esc(HS.lop) : ""} · Mã đề ${de.ma || "—"} · ${ngayVN(docNgay(bai.ngay))}</p>
       <p>Làm trong ${phut} phút${de.thoi_gian ? "/" + de.thoi_gian : ""} · Rời phòng thi ${bai.roi || 0} lần${bai.anhGui ? ` · Đã gửi ${bai.anhGui} ảnh cho thầy` : ""}</p>
-      <p>Máy chấm: <b>${so2(kq.may)}</b>${coTuCham ? ` · Tự chấm tự luận: <b>${so2(kq.tuCham)}/${so2(kq.tuChamToiDa)}</b>` : ""} · Câu phân loại: <b>${so2(kq.pl[0])}/${so2(kq.pl[1])}</b> điểm</p></div>
+      <p>Máy chấm${bai.huy ? " (không tính)" : ""}: <b>${so2(kq.may)}</b>${coTuCham ? ` · Tự chấm tự luận: <b>${so2(kq.tuCham)}/${so2(kq.tuChamToiDa)}</b>` : ""} · Câu phân loại: <b>${so2(kq.pl[0])}/${so2(kq.pl[1])}</b> điểm</p></div>
       <div class="but-do" aria-label="Điểm ${so2(diemBai)} trên 10"><div><div class="d">${so2(diemBai)}</div><small>${xepLoai(diemBai)}</small></div></div></div>
+      ${thongBaoHuy(bai)}
       ${thay && thay.diem_thay != null ? `<div class="thay-cham"><b>Thầy đã chấm phần chứng minh: ${so2(thay.diem_thay)}/${so2(thay.toi_da ?? kq.tuChamToiDa)} điểm.</b> Điểm bài: ${so2(diemBai)} (thay cho phần em tự chấm).${thay.nhan_xet ? `<br>Nhận xét: ${esc(thay.nhan_xet)}` : ""}</div>`
         : thay ? `<div class="thay-cham" style="background:var(--gold-soft);border-color:#e9c95a">Thầy đã nhận ảnh bài làm, đang chờ chấm phần chứng minh. Trong lúc chờ em có thể tự chấm theo biểu điểm.</div>` : ""}
       ${coXepHang(de) && D.may_chu ? `<div class="khoi-bxh" id="bxh"></div>` : ""}
-      ${coTuCham && kq.tuCham === 0 && !(thay && thay.diem_thay != null) ? `<div class="goi-y">Phần chứng minh chưa được chấm: kéo xuống từng bài tự luận, đối chiếu lời giải và tích vào các ý em làm đúng để cộng điểm.</div>` : ""}
+      ${coTuCham && !bai.huy && kq.tuCham === 0 && !(thay && thay.diem_thay != null) ? `<div class="goi-y">Phần chứng minh chưa được chấm: kéo xuống từng bài tự luận, đối chiếu lời giải và tích vào các ý em làm đúng để cộng điểm.</div>` : ""}
       <table class="kq-bang"><thead><tr><th>Phần</th><th class="r">Điểm</th><th></th></tr></thead><tbody>${kq.phan.map(p => `<tr><td>${esc(p.ten)}</td><td class="r">${so2(p.dat)}/${so2(p.toi)}</td><td><div class="thanh"><i style="width:${p.toi ? 100 * p.dat / p.toi : 0}%"></i></div></td></tr>`).join("")}</tbody></table>
       <table class="kq-bang"><thead><tr><th>Mức độ</th><th class="r">Điểm</th><th></th></tr></thead><tbody>${md}</tbody></table>
       ${Object.keys(kq.ch).length > 1 ? `<table class="kq-bang"><thead><tr><th>Chương</th><th class="r">Điểm</th><th></th></tr></thead><tbody>${ch}</tbody></table>` : ""}
@@ -1881,7 +1934,7 @@ function ketQua(bai) {
     $$("[data-tc]").forEach(cb => cb.onchange = () => {
       const id = cb.dataset.tc, y = cb.dataset.y, i = +cb.dataset.i;
       S.tuCham[id] = S.tuCham[id] || {}; const a = S.tuCham[id][y] || []; a[i] = cb.checked; S.tuCham[id][y] = a;
-      const k = cham(de, S), dk = diemChinh(k, MC.nop[bai.id]); bai.diem = dk; bai.tuCham = S.tuCham; luuLS(bai);
+      const k = cham(de, S), dk = diemCuoi(bai, k, MC.nop[bai.id]); bai.diem = dk; bai.tuCham = S.tuCham; luuLS(bai);
       const bd = $(".but-do .d"); if (bd) bd.textContent = so2(dk);
       const xl = $(".but-do small"); if (xl) xl.textContent = xepLoai(dk);
     });
@@ -1901,11 +1954,20 @@ function ketQua(bai) {
 
 window.__PT = { taoDe, cham, khopTraLoi, docSo, MC };
 // ---------------------------------------------------------------- khởi động
-window.addEventListener("hashchange", () => { if (!location.hash || location.hash === "#") { clearInterval(TICK); trangChu(); } });
+window.addEventListener("hashchange", e => {
+  if (/#thi$/.test(e.oldURL || "") && location.hash !== "#thi" && ls.doc("dang_lam", null)) { roiPhong("quay_lai"); return; }
+  if (!location.hash || location.hash === "#") { clearInterval(TICK); trangChu(); }
+});
 khoiTaoMC();
 const q = new URLSearchParams(location.search);
 const dl = ls.doc("dang_lam", null);
-if (dl && location.hash === "#thi" && (dl.han === 0 || dl.han > Date.now())) phongThi(dl);
+const vuaHuy = ls.doc("vua_huy", null); if (vuaHuy) ls.xoa("vua_huy");
+const baiHuy = vuaHuy && !dl ? LS().find(x => x.id === vuaHuy) : null;   // vừa bị 0 điểm vì tải lại/đóng trang: hiện lại kết quả
+const vuaChup = dl && dl.chup && Date.now() - dl.chup < 180000;   // máy tự tải lại trang sau khi mở camera: cho làm tiếp
+if (dl && THI_NGHIEM && !dl.huy && !vuaChup) { dl.huy = { ly_do: "an_trang", luc: Math.min(Date.now(), dl.han || Date.now()) }; dl.roi = (dl.roi || 0) + 1; nopBai(dl); }
+else if (dl && dl.huy) nopBai(dl);
+else if (baiHuy) ketQua(baiHuy);
+else if (dl && (location.hash === "#thi" || vuaChup) && (dl.han === 0 || dl.han > Date.now())) phongThi(dl);
 else if (dl && dl.han && dl.han <= Date.now()) { nopBai(dl); }
 else if (q.get("de") === "dc" && q.get("ma")) chuanBi("dc", null, +q.get("ma"), null);
 else if (q.get("de") === "dt" && q.get("ma")) chuanBi("dt", null, +q.get("ma"), null);
