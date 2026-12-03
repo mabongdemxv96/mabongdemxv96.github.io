@@ -14,7 +14,7 @@ window.MathJax = { tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]] }, svg: { fon
   startup: { typeset: false, ready() { MathJax.startup.defaultReady(); window.__mjSan = true; document.dispatchEvent(new Event("mj-san")); } } };
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" async></script>
-<!--__SUPABASE__-->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <style>
 :root {
   --navy: #14284b; --navy-2: #1f3a68; --gold: #f2b705; --gold-soft: #fff4cc;
