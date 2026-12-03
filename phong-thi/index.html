@@ -492,7 +492,7 @@ function veTop() {
     e.stopPropagation();
     const cu = $(".menu-tk", k); if (cu) { cu.remove(); nut.setAttribute("aria-expanded", "false"); return; }
     const m = document.createElement("div"); m.className = "menu-tk"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="ai"><b>${esc(HS.ten || md.full_name || "Học sinh")}</b>${esc(tenTK(MC.user.email))}</div>
+    m.innerHTML = `<div class="ai"><b>${esc(HS.ten || md.full_name || "Học sinh")}</b>${esc(tenTK(MC.user.email))}${MC.goi ? `<span class="nhan ${MC.goi === "hoc_vien" ? "qt" : ""}" style="margin:4px 0 0;display:table">Gói ${TEN_GOI[MC.goi]}</span>` : ""}</div>
       ${MC.qt ? `<button role="menuitem" data-m="cham">Quản lý lớp và chấm bài</button>` : ""}<button role="menuitem" data-m="ho-so">Sửa họ tên, lớp</button>${laTkSDT(MC.user.email) ? `<button role="menuitem" data-m="mk">Đổi mật khẩu</button>` : ""}<button role="menuitem" data-m="ra">Đăng xuất</button>`;
     k.appendChild(m); nut.setAttribute("aria-expanded", "true");
     const dong = () => { m.remove(); nut.setAttribute("aria-expanded", "false"); document.removeEventListener("click", dong); };
@@ -526,6 +526,7 @@ function khoiTaoMC() {
     setTimeout(sauDangNhap, 0);   // không gọi máy chủ ngay trong callback của supabase-js
   });
   MC.sb.auth.getSession().finally(() => {
+    MC.biet = true; const f = MC.sauBiet; MC.sauBiet = null; if (f) setTimeout(f, 0);
     const q = new URLSearchParams(location.search);
     if (q.has("code") || q.has("error")) {
       if (q.has("error")) toast("Chưa đăng nhập được: " + (q.get("error_description") || q.get("error")), true);
@@ -534,9 +535,10 @@ function khoiTaoMC() {
     }
   });
 }
-// Đăng nhập: SỐ ĐIỆN THOẠI + MẬT KHẨU (học sinh đăng ký, thầy duyệt hoặc thầy phát tài khoản) hoặc Google.
+// Đăng nhập: SỐ ĐIỆN THOẠI + MẬT KHẨU (học sinh tự đăng ký, dùng ngay – gói Cơ bản; hoặc thầy phát tài khoản) hoặc Google.
 // Mỗi SĐT là tài khoản "<sđt>@sdt.invalid" trên Supabase (supabase/migrations/20261203000001_tai_khoan_sdt.sql).
 const DUOI_SDT = "@sdt.invalid";
+const TEN_GOI = { co_ban: "Cơ bản", hoc_vien: "Học viên" };
 function chuanSDT(s) {
   let d = String(s || "").replace(/\D/g, "");
   if (/^84[35789]\d{8}$/.test(d)) d = "0" + d.slice(2);
@@ -550,8 +552,7 @@ const LOI_VN = {
   sdt_sai: "Số điện thoại chưa đúng: cần 10 số, ví dụ 0912 345 678.",
   mat_khau_ngan: "Mật khẩu cần ít nhất 6 kí tự.", mat_khau_dai: "Mật khẩu dài quá, tối đa 72 kí tự.",
   ho_ten_sai: "Ghi đủ họ và tên (tối đa 80 kí tự).", lop_sai: "Tên lớp tối đa 20 kí tự.",
-  da_co_tai_khoan: "Số này đã có tài khoản. Em chuyển sang mục Đăng nhập; quên mật khẩu thì nhắn Zalo thầy.",
-  dang_cho_duyet: "Số này đã gửi đăng ký và đang chờ thầy duyệt.",
+  da_co_tai_khoan: "Số này đã có tài khoản. Em chuyển sang mục Đăng nhập; quên mật khẩu thì nhắn Zalo thầy.", goi_sai: "Gói không hợp lệ.",
   qua_nhieu: "Máy chủ đang nhận quá nhiều đơn, em thử lại sau ít phút.",
   sdt_da_co_tai_khoan: "Số điện thoại này đã có tài khoản.", don_da_xu_ly: "Đơn này đã được xử lý rồi.",
   khong_co_don: "Không tìm thấy đơn đăng ký.", khong_khoa_quan_tri: "Không khoá tài khoản quản trị được.",
@@ -584,11 +585,11 @@ function moHop(html, nhan) {
   const f = $("input, textarea", h); if (f) f.focus();
   return [h, dong];
 }
-function dangNhap(sau, tab = "dn") {
+function dangNhap(sau, tab = "dn", loiDau = "") {
   if (!MC.sb) { toast("Máy chủ chưa sẵn sàng, em thử tải lại trang.", true); return; }
   MC.sau = sau || null;
   const zalo = D.zalo ? ` qua Zalo <a href="https://zalo.me/${esc(String(D.zalo).replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(hienSDT(D.zalo))}</a>` : "";
-  const [h, dong] = moHop(`<h3>Tài khoản phòng thi</h3>
+  const [h, dong] = moHop(`<h3>Tài khoản phòng thi</h3>${loiDau ? `<p style="margin:0 0 12px;color:var(--muted);font-size:14.5px">${esc(loiDau)}</p>` : ""}
     <div class="tab-dn" role="tablist"><button data-t="dn">Đăng nhập</button><button data-t="dk">Đăng ký</button></div>
     <div id="dn-noi"></div>
     <div class="nut"><button class="btn vien nho" data-x>Đóng</button></div>`, "Đăng nhập hoặc đăng ký");
@@ -600,7 +601,7 @@ function dangNhap(sau, tab = "dn") {
         <label>Số điện thoại<input id="dn-sdt" type="tel" inputmode="tel" autocomplete="username" placeholder="Ví dụ 0912 345 678" value="${esc(ls.doc("sdt_cu", ""))}"></label>
         <label>Mật khẩu<input id="dn-mk" type="password" autocomplete="current-password"></label>
         <button class="btn chinh day" type="submit">Đăng nhập</button></form>
-        <p class="phu">Chưa có tài khoản? Bấm <b>Đăng ký</b> ở trên, thầy duyệt xong là đăng nhập được. Quên mật khẩu: nhắn thầy${zalo} để đặt lại.</p>
+        <p class="phu">Chưa có tài khoản? Bấm <b>Đăng ký</b> ở trên, miễn phí, dùng được ngay. Quên mật khẩu: nhắn thầy${zalo} để đặt lại.</p>
         <div class="hoac">hoặc</div>${nutGG("Đăng nhập bằng Gmail")}`;
       const loi = $("#dn-loi", noi);
       $("form", noi).onsubmit = async e => {
@@ -614,11 +615,7 @@ function dangNhap(sau, tab = "dn") {
         if (!error) { ls.ghi("sdt_cu", sdt); dong(); toast("Đăng nhập thành công."); return; }
         if (/banned/i.test(error.message)) { loi.textContent = "Tài khoản này đang bị khoá. Em liên hệ thầy."; return; }
         if (/invalid login|invalid_credentials/i.test(error.message + error.code)) {
-          let tt = null;
-          try { const r = await MC.sb.rpc("trang_thai_dang_ky", { p_sdt: sdt, p_mat_khau: mk }); tt = r.data && r.data[0]; } catch (e2) {}
-          if (tt && tt.trang_thai === "cho") { loi.className = "loi tot"; loi.textContent = "Đơn đăng ký của em đang chờ thầy duyệt. Thầy duyệt xong em đăng nhập lại bằng số và mật khẩu này."; return; }
-          if (tt && tt.trang_thai === "tu_choi") { loi.className = "loi"; loi.textContent = "Thầy chưa duyệt đơn đăng ký" + (tt.ly_do ? ": " + tt.ly_do : ".") + " Em liên hệ thầy."; return; }
-          loi.className = "loi"; loi.textContent = "Sai số điện thoại hoặc mật khẩu."; return;
+          loi.textContent = "Sai số điện thoại hoặc mật khẩu. Chưa có tài khoản thì em bấm Đăng ký ở trên."; return;
         }
         loi.textContent = loiVN(error);
       };
@@ -629,8 +626,8 @@ function dangNhap(sau, tab = "dn") {
         <label>Số điện thoại (của em hoặc phụ huynh)<input id="dk-sdt" type="tel" inputmode="tel" autocomplete="username" placeholder="Ví dụ 0912 345 678"></label>
         <label>Mật khẩu (ít nhất 6 kí tự)<input id="dk-mk" type="password" autocomplete="new-password"></label>
         <label>Nhập lại mật khẩu<input id="dk-mk2" type="password" autocomplete="new-password"></label>
-        <button class="btn chinh day" type="submit">Gửi đăng ký</button></form>
-        <p class="phu">Thầy duyệt đơn rồi em đăng nhập bằng số điện thoại và mật khẩu vừa đặt. Bảng xếp hạng chỉ hiện họ viết tắt, không hiện số điện thoại.</p>`;
+        <button class="btn chinh day" type="submit">Đăng ký và vào phòng thi</button></form>
+        <p class="phu">Lần sau em đăng nhập bằng số điện thoại và mật khẩu vừa đặt. Bảng xếp hạng chỉ hiện họ viết tắt, không hiện số điện thoại.</p>`;
       const loi = $("#dk-loi", noi);
       $("form", noi).onsubmit = async e => {
         e.preventDefault();
@@ -641,14 +638,13 @@ function dangNhap(sau, tab = "dn") {
         if (!sdt) { loi.textContent = LOI_VN.sdt_sai; return; }
         if (mk.length < 6) { loi.textContent = LOI_VN.mat_khau_ngan; return; }
         if (mk !== mk2) { loi.textContent = "Hai lần nhập mật khẩu chưa giống nhau."; return; }
-        nut.disabled = true; nut.textContent = "Đang gửi…";
+        nut.disabled = true; nut.textContent = "Đang tạo tài khoản…";
         const { error } = await MC.sb.rpc("gui_dang_ky", { p_sdt: sdt, p_mat_khau: mk, p_ho_ten: ten, p_lop: lop || null });
-        nut.disabled = false; nut.textContent = "Gửi đăng ký";
-        if (error) { loi.textContent = loiVN(error); return; }
-        HS = { ten, lop }; ls.ghi("hs", HS); ls.ghi("sdt_cu", sdt); veTop();
-        noi.innerHTML = `<p class="loi tot">Đã gửi đăng ký cho thầy.</p><p style="margin:0 0 6px">Thầy duyệt xong, em đăng nhập bằng:</p>
-          <div class="the-tk">Số điện thoại: <b>${esc(hienSDT(sdt))}</b>\nMật khẩu: mật khẩu em vừa đặt</div>
-          <p class="phu">Trong lúc chờ, em vẫn làm bài được bình thường; điểm lưu trên máy này và tự gửi lên tài khoản khi em đăng nhập.</p>`;
+        if (error) { nut.disabled = false; nut.textContent = "Đăng ký và vào phòng thi"; loi.textContent = loiVN(error); return; }
+        HS = { ten, lop }; ls.ghi("hs", HS); ls.ghi("sdt_cu", sdt);
+        const { error: e3 } = await MC.sb.auth.signInWithPassword({ email: sdt + DUOI_SDT, password: mk });
+        if (e3) { nut.disabled = false; nut.textContent = "Đăng ký và vào phòng thi"; loi.textContent = "Đã tạo tài khoản nhưng chưa đăng nhập được: " + loiVN(e3) + " Em chuyển sang mục Đăng nhập thử lại."; return; }
+        dong(); toast(`Đã tạo tài khoản. Lần sau em đăng nhập bằng số ${hienSDT(sdt)}.`);
       };
     }
     $$("[data-dn]", noi).forEach(b => b.onclick = () => dangNhapGoogle());
@@ -686,6 +682,7 @@ async function sauDangNhap() {
   veTop();
   if (!MC.user) { MC.qt = false; MC.nop = {}; if (dangTrangChu()) trangChu(); return; }
   try { const { data } = await MC.sb.rpc("la_quan_tri"); MC.qt = data === true; } catch (e) { MC.qt = false; }
+  try { const { data } = await MC.sb.rpc("goi_cua_toi"); MC.goi = data || "co_ban"; } catch (e) { MC.goi = "co_ban"; }
   try {
     const { data } = await MC.sb.from("ho_so").select("ho_ten,lop").eq("user_id", MC.user.id).maybeSingle();
     if (data && data.ho_ten) { HS = { ten: data.ho_ten, lop: data.lop || "" }; ls.ghi("hs", HS); }
@@ -762,7 +759,7 @@ function hopXepHang(loai, ma, ten) {
   veXepHang($(".khoi-bxh", h), loai, ma); $("[data-x]", h).focus();
 }
 
-// ---------------------------------------------------------------- THẦY: quản lý lớp (duyệt đăng ký, học sinh, hiệu quả), chấm bài
+// ---------------------------------------------------------------- THẦY: quản lý lớp (học sinh, gói, hiệu quả), chấm bài
 const tenLoai = l => (D.ma_tran[l] && D.ma_tran[l].ten) || { dc: "Đề chuẩn", luyen: "Luyện lại câu sai" }[l] || l;
 const ngayGio = s => s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
 const ngayNgan = s => s ? ngayVN(new Date(s)) : "—";
@@ -785,6 +782,7 @@ function hopPhatTK(xong) {
     <div class="hai"><label>Họ và tên<input id="pt-ten" placeholder="Nguyễn Văn An"></label><label>Lớp<input id="pt-lop" placeholder="9A"></label></div>
     <label>Số điện thoại (học sinh hoặc phụ huynh)<input id="pt-sdt" type="tel" inputmode="tel" placeholder="0912 345 678"></label>
     <label>Mật khẩu</label><div class="o-mk"><input id="pt-mk" value="${taoMatKhau()}" autocomplete="off"><button type="button" class="btn vien nho" data-moi>Tạo mật khẩu khác</button></div>
+    <label>Gói<select id="pt-goi" style="width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;margin:4px 0 10px;background:#fff"><option value="co_ban">Cơ bản</option><option value="hoc_vien">Học viên</option></select></label>
     <div class="nut"><button type="button" class="btn vien" data-x>Huỷ</button><button class="btn chinh" type="submit">Tạo tài khoản</button></div></form>`, "Phát tài khoản");
   $("[data-moi]", h).onclick = () => { $("#pt-mk", h).value = taoMatKhau(); };
   $("form", h).onsubmit = async e => {
@@ -794,7 +792,7 @@ function hopPhatTK(xong) {
     if (!sdt) { loi.textContent = LOI_VN.sdt_sai; return; }
     if (mk.length < 6) { loi.textContent = LOI_VN.mat_khau_ngan; return; }
     const nut = $("button[type=submit]", h); nut.disabled = true;
-    const { error } = await MC.sb.rpc("phat_tai_khoan", { p_sdt: sdt, p_mat_khau: mk, p_ho_ten: ten, p_lop: lop || null });
+    const { error } = await MC.sb.rpc("phat_tai_khoan", { p_sdt: sdt, p_mat_khau: mk, p_ho_ten: ten, p_lop: lop || null, p_goi: $("#pt-goi", h).value });
     nut.disabled = false;
     if (error) { loi.textContent = loiVN(error); return; }
     dong(); hopTheTK("Đã tạo tài khoản", ten, sdt, mk); xong && xong();
@@ -803,10 +801,8 @@ function hopPhatTK(xong) {
 async function trangCham(tab = null, uid = null) {
   if (!MC.qt) { trangChu(); return; }
   location.hash = "cham-bai"; clearInterval(TICK);
-  let cho = [];
-  try { const r = await MC.sb.rpc("ds_dang_ky"); cho = r.data || []; } catch (e) {}
-  if (!tab) tab = cho.length ? "dk" : "hs";
-  const TAB = [["dk", "Duyệt đăng ký" + (cho.length ? `<span class="dem">${cho.length}</span>` : "")], ["hs", "Học sinh"], ["cham", "Bài chờ chấm"], ["da", "Bài đã chấm"], ["lop", "Kết quả cả lớp"]];
+  if (!tab) tab = "hs";
+  const TAB = [["hs", "Học sinh"], ["cham", "Bài chờ chấm"], ["da", "Bài đã chấm"], ["lop", "Kết quả cả lớp"]];
   app.innerHTML = topHTML() + `<main class="wrap"><section class="khoi"><h2>Quản lý lớp và chấm bài</h2>
     <div class="cham-tab" role="tablist">${TAB.map(([k, t]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}" role="tab" aria-selected="${tab === k}">${t}</button>`).join("")}<button data-ve>Về phòng thi</button></div>
     <div id="cham-noi"><p class="cho">Đang tải…</p></div></section></main>`;
@@ -815,44 +811,12 @@ async function trangCham(tab = null, uid = null) {
   $("[data-ve]").onclick = () => { location.hash = ""; trangChu(); };
   const noi = $("#cham-noi");
   try {
-    if (tab === "dk") return await veDuyet(noi);
     if (tab === "hs") return uid ? await veHocSinh(noi, uid) : await veDsHocSinh(noi);
     if (tab === "lop") return await veKetQuaLop(noi);
     await veChamBai(noi, tab);
   } catch (e) { noi.innerHTML = `<div class="ls"><div class="rong">Chưa tải được dữ liệu: ${esc(loiVN(e))} Kiểm tra đã chạy đủ các tệp SQL trong supabase/migrations chưa.</div></div>`; }
 }
-async function veDuyet(noi, tatCa = false) {
-  const { data, error } = await MC.sb.rpc("ds_dang_ky", { p_tat_ca: tatCa });
-  if (error) throw error;
-  const TT = { cho: "Chờ duyệt", duyet: "Đã duyệt", tu_choi: "Từ chối" };
-  noi.innerHTML = `<div class="loc-hs"><span style="color:var(--muted);font-size:14.5px">Học sinh tự đăng ký bằng số điện thoại ở trang Phòng thi. Thầy gọi hoặc nhắn Zalo để chắc đúng học sinh rồi bấm Duyệt.</span><span class="sp"></span>
-      <label style="font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" data-tat-ca ${tatCa ? "checked" : ""}> Xem cả đơn đã xử lý</label></div>
-    ${data.length ? data.map(d => `<article class="don" data-id="${d.id}"><div><h3>${esc(d.ho_ten)}${d.lop ? " · " + esc(d.lop) : ""}${d.trang_thai !== "cho" ? `<span class="nhan ${d.trang_thai === "tu_choi" ? "khoa" : ""}">${TT[d.trang_thai]}</span>` : ""}</h3>
-        <div class="tt"><a href="tel:${esc(d.sdt)}">${esc(hienSDT(d.sdt))}</a> · <a href="https://zalo.me/${esc(d.sdt)}" target="_blank" rel="noopener">Zalo</a> · gửi ${ngayGio(d.tao_luc)}${d.ly_do ? " · " + esc(d.ly_do) : ""}</div></div>
-        ${d.trang_thai === "cho" ? `<div class="nut-don"><button class="btn vien nho" data-tu-choi>Từ chối</button><button class="btn chinh nho" data-duyet>Duyệt</button></div>` : ""}</article>`).join("")
-      : `<div class="ls"><div class="rong">${tatCa ? "Chưa có đơn đăng ký nào." : "Không có đơn nào chờ duyệt."} Thầy cũng có thể tự tạo tài khoản ở mục <b>Học sinh → Phát tài khoản</b>.</div></div>`}`;
-  $("[data-tat-ca]", noi).onchange = e => veDuyet(noi, e.target.checked);
-  $$(".don", noi).forEach(el => {
-    const d = data.find(x => String(x.id) === el.dataset.id), dy = $("[data-duyet]", el), tc = $("[data-tu-choi]", el);
-    if (dy) dy.onclick = async () => {
-      dy.disabled = true;
-      const { error: e2 } = await MC.sb.rpc("duyet_dang_ky", { p_id: d.id });
-      if (e2) { dy.disabled = false; toast(loiVN(e2), true); return; }
-      toast(`Đã duyệt ${d.ho_ten}. Em đăng nhập bằng số ${hienSDT(d.sdt)} và mật khẩu em tự đặt.`);
-      trangCham("dk");
-    };
-    if (tc) tc.onclick = () => {
-      const [h, dong] = moHop(`<h3>Từ chối đơn của ${esc(d.ho_ten)}</h3><label>Lí do (học sinh xem được khi đăng nhập)<textarea id="ld" placeholder="Ví dụ: Thầy chưa xác minh được số điện thoại, em nhắn Zalo cho thầy."></textarea></label>
-        <div class="nut"><button class="btn vien" data-x>Huỷ</button><button class="btn chinh" data-ok>Từ chối đơn</button></div>`, "Từ chối đơn");
-      $("[data-ok]", h).onclick = async () => {
-        const { error: e2 } = await MC.sb.rpc("tu_choi_dang_ky", { p_id: d.id, p_ly_do: $("#ld", h).value.trim() || null });
-        if (e2) { toast(loiVN(e2), true); return; }
-        dong(); toast("Đã từ chối đơn."); trangCham("dk");
-      };
-    };
-  });
-}
-let LOC_HS = { lop: "", tim: "", xep: "gan" };
+let LOC_HS = { lop: "", tim: "", xep: "gan", goi: "" };
 async function veDsHocSinh(noi) {
   const { data, error } = await MC.sb.rpc("ds_hoc_sinh");
   if (error) throw error;
@@ -860,6 +824,7 @@ async function veDsHocSinh(noi) {
   const lops = [...new Set(data.map(x => x.lop).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
   noi.innerHTML = `<div class="loc-hs"><input type="search" placeholder="Tìm tên hoặc số điện thoại" data-tim value="${esc(LOC_HS.tim)}" aria-label="Tìm học sinh">
       <select data-lop aria-label="Lọc theo lớp"><option value="">Tất cả lớp</option>${lops.map(l => `<option ${LOC_HS.lop === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <select data-goi aria-label="Lọc theo gói"><option value="">Mọi gói</option><option value="co_ban" ${LOC_HS.goi === "co_ban" ? "selected" : ""}>Cơ bản</option><option value="hoc_vien" ${LOC_HS.goi === "hoc_vien" ? "selected" : ""}>Học viên</option></select>
       <select data-xep aria-label="Sắp xếp"><option value="gan">Mới làm bài gần đây</option><option value="tb_cao">Điểm trung bình cao → thấp</option><option value="tb_thap">Điểm trung bình thấp → cao</option><option value="tien">Tiến bộ nhiều nhất</option><option value="lui">Đang đi xuống</option><option value="it">Ít làm bài nhất</option><option value="ten">Tên A → Z</option></select>
       <span class="sp"></span><button class="btn vien nho" data-csv>Tải bảng (Excel)</button><button class="btn chinh nho" data-phat>Phát tài khoản</button></div>
     <div id="bang-hs"></div>`;
@@ -869,6 +834,7 @@ async function veDsHocSinh(noi) {
     const t = LOC_HS.tim.toLowerCase().normalize("NFC"), t2 = t.replace(/\D/g, "");
     let ds = data.filter(x => !x.la_quan_tri || x.so_bai > 0)
       .filter(x => !LOC_HS.lop || x.lop === LOC_HS.lop)
+      .filter(x => !LOC_HS.goi || x.goi === LOC_HS.goi)
       .filter(x => !t || (x.ho_ten || "").toLowerCase().includes(t) || (t2.length >= 3 && (x.sdt || "").includes(t2)));
     const so = v => v == null ? null : Number(v), tien = x => x.tb_gan != null && x.tb_truoc != null ? so(x.tb_gan) - so(x.tb_truoc) : null;
     const cmp = { gan: (a, b) => (b.bai_gan || "").localeCompare(a.bai_gan || ""), tb_cao: (a, b) => (so(b.diem_tb) ?? -1) - (so(a.diem_tb) ?? -1),
@@ -881,7 +847,7 @@ async function veDsHocSinh(noi) {
     const ds = loc(), bang = $("#bang-hs", noi);
     if (!ds.length) { bang.innerHTML = `<div class="ls"><div class="rong">${data.length ? "Không có học sinh khớp bộ lọc." : "Chưa có học sinh nào. Thầy bấm <b>Phát tài khoản</b> hoặc chờ học sinh đăng ký."}</div></div>`; return; }
     bang.innerHTML = `<div class="ls" style="overflow-x:auto"><table><thead><tr><th>Học sinh</th><th class="an-dd">Lớp</th><th>Số bài</th><th>Điểm TB</th><th class="an-dd">Bài gần nhất</th><th>Xu hướng</th><th class="an-dd">Làm bài lần cuối</th></tr></thead><tbody>${ds.map(x =>
-      `<tr class="mo" tabindex="0" data-uid="${x.user_id}"><td><b>${esc(ten(x))}</b>${x.bi_khoa ? `<span class="nhan khoa">Đã khoá</span>` : ""}${x.la_quan_tri ? `<span class="nhan qt">Quản trị</span>` : ""}<small>${x.lop ? `<span class="chi-dt">${esc(x.lop)} · </span>` : ""}${x.kieu === "sdt" ? esc(hienSDT(x.sdt)) : "Gmail"}</small></td>
+      `<tr class="mo" tabindex="0" data-uid="${x.user_id}"><td><b>${esc(ten(x))}</b>${x.bi_khoa ? `<span class="nhan khoa">Đã khoá</span>` : ""}${x.la_quan_tri ? `<span class="nhan qt">Quản trị</span>` : x.goi === "hoc_vien" ? `<span class="nhan qt">Học viên</span>` : ""}<small>${x.lop ? `<span class="chi-dt">${esc(x.lop)} · </span>` : ""}${x.kieu === "sdt" ? esc(hienSDT(x.sdt)) : "Gmail"}</small></td>
         <td class="an-dd">${esc(x.lop || "")}</td><td>${x.so_bai}<small>${x.so_bai_7_ngay} trong 7 ngày</small></td><td class="d">${diemHien(x.diem_tb)}</td><td class="d an-dd">${diemHien(x.diem_gan)}</td>
         <td>${x.so_bai ? xuHuong(x.tb_gan, x.tb_truoc) : ""}</td><td class="an-dd">${x.bai_gan ? ngayNgan(x.bai_gan) : "Chưa làm bài"}</td></tr>`).join("")}</tbody></table></div>
       <p style="color:var(--muted);font-size:13.5px;margin:8px 2px 0">${ds.length} học sinh. Xu hướng: điểm trung bình 5 bài gần nhất so với 5 bài trước đó. Bấm vào tên để xem từng bài.</p>`;
@@ -889,11 +855,12 @@ async function veDsHocSinh(noi) {
   };
   $("[data-tim]", noi).oninput = e => { LOC_HS.tim = e.target.value; ve(); };
   $("[data-lop]", noi).onchange = e => { LOC_HS.lop = e.target.value; ve(); };
+  $("[data-goi]", noi).onchange = e => { LOC_HS.goi = e.target.value; ve(); };
   $("[data-xep]", noi).onchange = e => { LOC_HS.xep = e.target.value; ve(); };
   $("[data-phat]", noi).onclick = () => hopPhatTK(() => veDsHocSinh(noi));
   $("[data-csv]", noi).onclick = () => taiCSV(`hoc-sinh-${ngayISO(new Date())}.csv`,
-    [["Họ tên", "Lớp", "Tài khoản", "Số bài", "Số bài 7 ngày", "Điểm TB", "Cao nhất", "Thấp nhất", "Bài gần nhất", "TB 5 bài gần", "TB 5 bài trước", "Làm bài lần cuối", "Rời phòng (lần)"]]
-      .concat(loc().map(x => [x.ho_ten || "", x.lop || "", x.kieu === "sdt" ? x.sdt : "Gmail", x.so_bai, x.so_bai_7_ngay, diemCSV(x.diem_tb), diemCSV(x.diem_cao), diemCSV(x.diem_thap), diemCSV(x.diem_gan), diemCSV(x.tb_gan), diemCSV(x.tb_truoc), x.bai_gan ? ngayISO(new Date(x.bai_gan)) : "", x.tong_roi])));
+    [["Họ tên", "Lớp", "Tài khoản", "Gói", "Số bài", "Số bài 7 ngày", "Điểm TB", "Cao nhất", "Thấp nhất", "Bài gần nhất", "TB 5 bài gần", "TB 5 bài trước", "Làm bài lần cuối", "Rời phòng (lần)"]]
+      .concat(loc().map(x => [x.ho_ten || "", x.lop || "", x.kieu === "sdt" ? x.sdt : "Gmail", TEN_GOI[x.goi] || "", x.so_bai, x.so_bai_7_ngay, diemCSV(x.diem_tb), diemCSV(x.diem_cao), diemCSV(x.diem_thap), diemCSV(x.diem_gan), diemCSV(x.tb_gan), diemCSV(x.tb_truoc), x.bai_gan ? ngayISO(new Date(x.bai_gan)) : "", x.tong_roi])));
   ve();
 }
 const diemCSV = v => v == null ? "" : String(v).replace(".", ",");
@@ -941,8 +908,8 @@ async function veHocSinh(noi, uid) {
   kq.forEach(k => { if (k.chuong) (theoCh[k.chuong] = theoCh[k.chuong] || []).push(k); (theoLoai[k.loai] = theoLoai[k.loai] || []).push(k); });
   noi.innerHTML = `<p style="margin:0 0 12px"><button class="btn vien nho" data-lai>← Danh sách học sinh</button></p>
     <div class="hs-dau"><div><h3>${esc(ten)}${x.bi_khoa ? `<span class="nhan khoa">Đã khoá</span>` : ""}</h3>
-      <div class="tt">${x.lop ? "Lớp " + esc(x.lop) + " · " : ""}${x.kieu === "sdt" ? `SĐT <a href="tel:${esc(x.sdt)}">${esc(hienSDT(x.sdt))}</a>` : "Đăng nhập bằng Gmail"} · tạo ${ngayNgan(x.tao_luc)} · đăng nhập lần cuối ${ngayGio(x.dang_nhap_cuoi)}</div></div>
-      <div class="nut-hs"><button class="btn vien nho" data-sua>Sửa tên, lớp</button>${x.kieu === "sdt" ? `<button class="btn vien nho" data-mk>Đặt lại mật khẩu</button>` : ""}${x.la_quan_tri ? "" : `<button class="btn vien nho" data-khoa>${x.bi_khoa ? "Mở khoá" : "Khoá tài khoản"}</button>`}</div></div>
+      <div class="tt">Gói <b>${TEN_GOI[x.goi] || "Cơ bản"}</b> · ${x.lop ? "Lớp " + esc(x.lop) + " · " : ""}${x.kieu === "sdt" ? `SĐT <a href="tel:${esc(x.sdt)}">${esc(hienSDT(x.sdt))}</a>` : "Đăng nhập bằng Gmail"} · tạo ${ngayNgan(x.tao_luc)} · đăng nhập lần cuối ${ngayGio(x.dang_nhap_cuoi)}</div></div>
+      <div class="nut-hs"><button class="btn ${x.goi === "hoc_vien" ? "vien" : "vang"} nho" data-goi>${x.goi === "hoc_vien" ? "Chuyển về Cơ bản" : "Nâng lên Học viên"}</button><button class="btn vien nho" data-sua>Sửa tên, lớp</button>${x.kieu === "sdt" ? `<button class="btn vien nho" data-mk>Đặt lại mật khẩu</button>` : ""}${x.la_quan_tri ? "" : `<button class="btn vien nho" data-khoa>${x.bi_khoa ? "Mở khoá" : "Khoá tài khoản"}</button>`}</div></div>
     <div class="o-so"><div><small>Số bài đã làm</small><b>${x.so_bai}</b><small>${x.so_bai_7_ngay} bài trong 7 ngày</small></div>
       <div><small>Điểm trung bình</small><b>${diemHien(x.diem_tb)}</b><small>${x.diem_tb != null ? xepLoai(Number(x.diem_tb)) : "chưa có bài"}</small></div>
       <div><small>Cao nhất / thấp nhất</small><b>${diemHien(x.diem_cao)} / ${diemHien(x.diem_thap)}</b></div>
@@ -955,6 +922,12 @@ async function veHocSinh(noi, uid) {
         `<tr><td>${ngayNgan(k.nop)}</td><td>${esc(k.ten_de)}</td><td class="an-dd">${k.ma_de || "—"}</td><td class="d">${so2(Number(k.diem))}</td><td class="an-dd">${k.phut}</td><td class="an-dd">${k.so_lan_roi}</td><td>${k.diem_thay != null ? so2(Number(k.diem_thay)) + (k.nhan_xet ? `<small>${esc(k.nhan_xet)}</small>` : "") : ""}</td></tr>`).join("")}</tbody></table></div>`
     : `<div class="ls"><div class="rong">Em chưa làm bài nào khi đăng nhập.</div></div>`}`;
   $("[data-lai]", noi).onclick = () => trangCham("hs");
+  $("[data-goi]", noi).onclick = async () => {
+    const moi = x.goi === "hoc_vien" ? "co_ban" : "hoc_vien";
+    const { error } = await MC.sb.rpc("dat_goi", { p_uid: uid, p_goi: moi });
+    if (error) { toast(loiVN(error), true); return; }
+    MC.dsHS = null; toast(`${ten}: gói ${TEN_GOI[moi]}.`); trangCham("hs", uid);
+  };
   const bd = $(".bd-diem", noi); if (bd) ganTip(bd, cu);
   $("[data-sua]", noi).onclick = () => {
     const [h, dong] = moHop(`<h3>Sửa tên, lớp</h3><p class="loi"></p><div class="hai"><label>Họ và tên<input id="s-ten" value="${esc(x.ho_ten || "")}"></label><label>Lớp<input id="s-lop" value="${esc(x.lop || "")}"></label></div>
@@ -1243,7 +1216,7 @@ function trangChu() {
     h += `<div class="tiep"><b>Em đang làm dở: ${esc(dl.de.ten)}${dl.han ? ` – còn ${Math.ceil(conGio / 60000)} phút` : ""}.</b><span class="sp"></span>
       <button class="btn chinh nho" data-tiep>Vào làm tiếp</button><button class="btn vien nho" data-bo-dl>Nộp bài luôn</button></div>`;
   }
-  if (D.may_chu && !MC.user) h += `<section class="mo-khoa" aria-label="Đăng nhập"><p><b>Đăng nhập để dùng thêm chức năng</b><small>Đăng ký bằng số điện thoại, thầy duyệt là dùng được: lưu điểm lên mạng (mở trên điện thoại hay máy tính đều thấy), gửi ảnh bài tự luận cho thầy chấm và nhận xét, vào bảng xếp hạng đề chung của lớp.</small></p>${nutDN()}</section>`;
+  if (D.may_chu && !MC.user) h += `<section class="mo-khoa" aria-label="Đăng nhập"><p><b>Đăng ký để làm bài</b><small>Đăng ký bằng số điện thoại, miễn phí, dùng được ngay: làm mọi đề, lưu điểm lên mạng (mở trên điện thoại hay máy tính đều thấy), gửi ảnh bài tự luận cho thầy chấm và nhận xét, vào bảng xếp hạng đề chung của lớp.</small></p>${nutDN()}</section>`;
   const mHN = homNayM.find(m => m.de) || homNayM[0];
   const muc = mHN || ketiep;
   h += `<section class="phieu" aria-label="Việc ôn thi hôm nay"><div class="trai"><div class="ngay">${THU[nay.getDay()] === "CN" ? "Chủ nhật" : "Thứ " + (nay.getDay() + 1)}, ${ngayVN(nay)}</div>
@@ -1337,6 +1310,12 @@ function trangChu() {
 
 // ---------------------------------------------------------------- MÀN CHUẨN BỊ
 function chuanBi(loai, chuong, maCoDinh, chung) {
+  // Phải có tài khoản mới làm bài (đăng ký miễn phí, dùng ngay). Máy chủ lỗi thì vẫn cho làm.
+  if (D.may_chu && MC.sb && !MC.user) {
+    if (!MC.biet) { MC.sauBiet = () => chuanBi(loai, chuong, maCoDinh, chung); return; }
+    dangNhap({ loai, chuong, ma: maCoDinh || null, chung: chung || null }, "dk", "Em đăng ký tài khoản (miễn phí, dùng được ngay) hoặc đăng nhập để làm bài. Điểm được lưu lại để thầy theo dõi.");
+    return;
+  }
   const ma = maCoDinh || (100 + Math.floor(Math.random() * 9900));
   const de = loai === "luyen" ? null : taoDe(loai, chuong, ma);
   if (!de) { toast("Đề này đang được soạn."); return; }
