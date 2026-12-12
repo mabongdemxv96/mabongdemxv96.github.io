@@ -253,6 +253,8 @@ footer.cuoi { margin: 40px 0 30px; color: var(--muted); font-size: 13px; text-al
 @media (max-width: 560px) { .bct { padding: 12px; } .bct-o a { width: 42px; height: 42px; } .bct-ten span { float: none; display: block; } }
 /* ảnh bài làm từng bài tự luận */
 .anh-tl { margin: 14px 0 4px; font-family: var(--sans); border: 1.5px dashed #b9c3d6; border-radius: 12px; padding: 12px 14px; background: #fbfcfe; }
+.anh-tl.ca-bai { border-color: var(--navy, #14284b); background: #f5f8ff; margin-top: 22px; }
+.ca-bai-goi { margin: 0 0 8px; font-size: 14.5px; color: var(--ink); }
 .anh-tl-dau { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
 .anh-tl-dau span { color: var(--muted); font-size: 13.5px; }
 .anh-tl-than { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
@@ -291,6 +293,12 @@ footer.cuoi { margin: 40px 0 30px; color: var(--muted); font-size: 13px; text-al
 .bai-cham input.tu-ai { background: #fff6d6; border-color: #e0c463; }
 .bc-bai .bc-phai { display: flex; flex-direction: column; gap: 6px; }
 .bc-dau .ai-tat { margin-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+.bc-anh-ca { border-top: 1px solid var(--line); padding: 10px 0; }
+.bc-anh-ca h4 { margin: 0; font-size: 15px; } .bc-anh-ca h4 small { color: var(--muted); font-weight: 400; }
+.bai-cham label.chep, .bai-cham label.chep-khac, .thu-ai label.chep { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.bai-cham textarea[data-chep-cau], .thu-ai textarea[data-chep-cau] { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; min-height: 90px; }
+.chep-xem { margin-top: 6px; padding: 8px 10px; background: #f6f8fc; border-radius: 8px; font-size: 15px; line-height: 1.6; }
+.chep-xem:empty { display: none; }
 .thu-ai { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
 .thu-ai select { width: 100%; font: inherit; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 9px; margin-top: 3px; }
 .thu-ai label.chon { display: block; font-weight: 600; font-size: 14px; }
@@ -1130,11 +1138,27 @@ async function veChamBai(noi, tab) {
     const r = await MC.sb.storage.from("bai-lam").createSignedUrls(duong.slice(i, i + 100), 3600);
     (r.data || []).forEach(x => { if (x.signedUrl) url[x.path] = x.signedUrl; });
   }
+  for (const b of ds) if ((b.anh_theo_bai || []).some(x => x.cau === "CA_BAI")) b._cauTL = await cauTLCuaBai(b);
   const anhHTML = (ds2, nhan) => ds2.length ? ds2.map((p, i) => url[p] ? `<a href="${url[p]}" target="_blank" rel="noopener" title="${esc(nhan)} – trang ${i + 1}"><img alt="${esc(nhan)} – trang ${i + 1}" src="${url[p]}" loading="lazy"></a>` : "").join("") : `<span class="tt">Không có ảnh</span>`;
   noi.innerHTML = ds.map(b => {
     const tb = Array.isArray(b.anh_theo_bai) ? b.anh_theo_bai : [], db = b.diem_bai || {};
     const dau = `<h3>${esc(b.ho_ten || "Học sinh")}${b.lop ? " · " + esc(b.lop) : ""}</h3>
       <div class="tt">${esc(b.de)} · mã đề ${b.ma_de || "—"} · nộp ${new Date(b.tao_luc).toLocaleString("vi-VN")} · máy chấm ${so2(b.diem_may || 0)} · rời phòng ${b.so_lan_roi || 0} lần</div>`;
+    if (b._cauTL) {   // CHẾ ĐỘ CẢ BÀI: ảnh mọi trang → AI chép ra chữ → thầy xem/sửa → chấm theo bản chép (docs/27)
+      const tatCa = anhCaBai(tb), g = ghepBanChep(b.ban_chep, b._cauTL.map(c => c.id)), kq0 = b.cham_ai || {};
+      return `<article class="bai-cham theo-bai ca-bai" data-id="${b.id}"><div class="bc-dau">${dau}
+        <div class="ai-tat"><button class="btn vien nho" data-chep>📝 1. Chép bài làm ra chữ</button><button class="btn vien nho" data-ai-all>🤖 2. Chấm theo bản chép</button>
+          <span data-ai-tt>${Object.keys(b.ban_chep || {}).length ? "Đã có bản chép: thầy xem, sửa chỗ AI chép sai rồi bấm 2." : "Học sinh nộp ảnh cả bài: bấm 1 để AI chép từng trang ra chữ và tách theo bài."}</span></div></div>
+        <section class="bc-anh-ca"><h4>Ảnh cả bài làm <small>(${tatCa.length} trang)</small></h4><div class="anh">${anhHTML(tatCa, "Bài làm")}</div>
+          <div class="ai-canh" data-chep-canh>${g.canh}</div><label class="chep-khac" ${g.khac ? "" : "hidden"}>Đoạn AI chưa xếp được vào bài nào (thầy cắt dán vào đúng bài)<textarea data-chep-khac rows="3">${esc(g.khac)}</textarea></label></section>
+        ${b._cauTL.map((c, i) => `<section class="bc-bai" data-cau="${esc(c.id)}"><div><h4>Bài ${i + 1} <small>(tối đa ${so2(c.toi)} điểm)</small></h4>
+            <label class="chep">Bản chép bài làm (sửa được)<textarea data-chep-cau rows="4" placeholder="Chưa có bản chép. Bấm 1. Chép bài làm ra chữ (hoặc gõ tay).">${esc((kq0[c.id] && kq0[c.id].van_ban != null) ? kq0[c.id].van_ban : (g.t[c.id] || ""))}</textarea></label>
+            <div class="chep-xem" data-chep-xem></div><div data-ai-cau="${esc(c.id)}"></div></div>
+          <div class="bc-phai"><label>Điểm Bài ${i + 1}<input type="text" inputmode="decimal" placeholder="0 – ${so2(c.toi)}" data-diem-bai data-max="${c.toi}" value="${db[c.id] == null ? "" : so2(Number(db[c.id]))}"></label>
+            <button class="btn vien nho" data-ai-1>🤖 Chấm bài này</button></div></section>`).join("")}
+        <div class="bc-cuoi"><label>Nhận xét<textarea data-nx>${esc(b.nhan_xet || "")}</textarea></label>
+          <div class="bc-tong"><span>Tổng: <b data-tong>${b.diem_thay == null ? "—" : so2(Number(b.diem_thay))}</b> / ${so2(b._cauTL.reduce((t, c) => t + c.toi, 0))}</span><button class="btn chinh nho" data-luu>${b.diem_thay != null ? "Lưu lại" : "Lưu điểm"}</button></div></div></article>`;
+    }
     const coAI = tb.some(x => Number(x.toi_da) > 0 && (x.anh || []).length);
     if (tb.length) return `<article class="bai-cham theo-bai" data-id="${b.id}"><div class="bc-dau">${dau}${coAI ? `<div class="ai-tat"><button class="btn vien nho" data-ai-all>🤖 AI chấm cả bài</button><span data-ai-tt>AI chỉ gợi ý điểm theo biểu điểm; thầy xem, sửa rồi bấm Lưu.</span></div>` : ""}</div>
       ${tb.map(x => `<section class="bc-bai" data-cau="${esc(x.cau)}"><div><h4>${esc(x.nhan)}${x.toi_da != null ? ` <small>(phần chứng minh tối đa ${so2(Number(x.toi_da))} điểm)</small>` : ""}</h4><div class="anh">${anhHTML(x.anh || [], x.nhan)}</div><div data-ai-cau="${esc(x.cau)}"></div></div>
@@ -1177,7 +1201,8 @@ async function veChamBai(noi, tab) {
       for (const [n, sec] of secs.entries()) {
         nut.textContent = `Đang chấm ${$("h4", sec).firstChild.textContent.trim()}${secs.length > 1 ? ` (${n + 1}/${secs.length})` : ""}…`;
         try {
-          const d = await goiChamAI({ bai_nop_id: b.id, cau: sec.dataset.cau });
+          const ta = $("[data-chep-cau]", sec), mx = $("[data-diem-bai]", sec);
+          const d = await goiChamAI(ta ? { bai_nop_id: b.id, cau: sec.dataset.cau, van_ban: ta.value, toi_da: Number(mx.dataset.max) } : { bai_nop_id: b.id, cau: sec.dataset.cau });
           Object.entries(d.ket_qua || {}).forEach(([cau, k]) => { kqAI[cau] = k; veAI(cau, k, true); });
         } catch (e) { loi = e.message; break; }
       }
@@ -1186,7 +1211,34 @@ async function veChamBai(noi, tab) {
       if (loi) toast(loi, true); else if (tt) tt.textContent = "AI đã chấm xong: ô điểm nền vàng là điểm AI gợi ý. Thầy xem lại rồi bấm Lưu.";
     };
     const nutTat = $("[data-ai-all]", el);
-    if (nutTat) nutTat.onclick = () => chamAI($$(".bc-bai", el).filter(sec => $("[data-ai-1]", sec)), nutTat);
+    // ---- chế độ cả bài: bước 1 chép từng trang ra chữ, ghép theo bài; bản chép hiện công thức ngay bên dưới
+    const xemChep = ta => { const o = ta.closest(".bc-bai") && $("[data-chep-xem]", ta.closest(".bc-bai")); if (!o) return; o.innerHTML = ta.value.trim() ? esc(ta.value).replace(/\n/g, "<br>") : ""; mj(o); };
+    $$("[data-chep-cau]", el).forEach(ta => { xemChep(ta); let hen; ta.oninput = () => { ta.dataset.sua = "1"; clearTimeout(hen); hen = setTimeout(() => xemChep(ta), 600); }; });
+    const nutChep = $("[data-chep]", el);
+    const chepCaBai = async () => {
+      const cauDs = (b._cauTL || []).map(c => c.id), n = anhCaBai(b.anh_theo_bai || []).length;
+      if (!n) { toast("Bài nộp không có ảnh.", true); return false; }
+      if ($$("[data-chep-cau]", el).some(t => t.dataset.sua) && !confirm("Thầy đã sửa bản chép. Chép lại sẽ ghi đè các chỗ đã sửa. Tiếp tục?")) return false;
+      nutChep.disabled = true; const cu = nutChep.textContent, ban = {}; let loi = "";
+      for (let i = 0; i < n; i++) {
+        nutChep.textContent = `Đang chép trang ${i + 1}/${n}…`;
+        try { const d = await goiChamAI({ bai_nop_id: b.id, chep_trang: i, cau_ds: cauDs }); ban[i] = d.chep; } catch (e) { loi = e.message; break; }
+      }
+      nutChep.disabled = false; nutChep.textContent = cu;
+      if (loi) { toast(loi, true); if (!Object.keys(ban).length) return false; }
+      const g = ghepBanChep(ban, cauDs);
+      $$(".bc-bai", el).forEach(sec => { const ta = $("[data-chep-cau]", sec); if (ta) { ta.value = g.t[sec.dataset.cau] || ""; delete ta.dataset.sua; xemChep(ta); } });
+      $("[data-chep-canh]", el).innerHTML = g.canh;
+      const kh = $("[data-chep-khac]", el); kh.value = g.khac; kh.closest("label").hidden = !g.khac;
+      const tt = $("[data-ai-tt]", el); if (tt) tt.textContent = "AI đã chép xong. Thầy so bản chép với ảnh, sửa chỗ chép sai rồi bấm 2. Chấm theo bản chép.";
+      return true;
+    };
+    if (nutChep) nutChep.onclick = chepCaBai;
+    if (nutTat) nutTat.onclick = async () => {
+      const secs = $$(".bc-bai", el).filter(sec => $("[data-ai-1]", sec));
+      if (nutChep && $$("[data-chep-cau]", el).every(t => !t.value.trim())) { if (!(await chepCaBai())) return; }
+      chamAI(secs, nutTat);
+    };
     $$("[data-ai-1]", el).forEach(n => n.onclick = () => chamAI([n.closest(".bc-bai")], n));
     $("[data-luu]", el).onclick = async () => {
       let sua;
@@ -1215,6 +1267,31 @@ async function veChamBai(noi, tab) {
 }
 
 // ---------------------------------------------------------------- chấm tự luận bằng AI (docs/27): AI gợi ý, thầy duyệt
+// Chế độ cả bài: danh sách ảnh theo đúng thứ tự máy chủ dùng (mọi ô ảnh của bài nộp, bỏ trùng)
+const anhCaBai = tb => [...new Set((tb || []).flatMap(x => x.anh || []))].filter(p => /^[\w\-./]+$/.test(p) && !p.includes(".."));
+// Ghép bản chép từng trang thành bản chép từng bài (theo số thứ tự bài trong đề), kèm cảnh báo trang mờ
+function ghepBanChep(banChep, cauDs) {
+  const t = {}, khac = [], canh = [];
+  Object.keys(banChep || {}).map(Number).sort((a, b) => a - b).forEach(k => {
+    const p = banChep[k] || {};
+    if (p.doc_duoc === false) canh.push(`Trang ${k + 1}: AI không đọc được${p.ghi_chu ? " (" + esc(p.ghi_chu) + ")" : ""}, thầy xem ảnh và gõ tay.`);
+    else if (p.ghi_chu) canh.push(`Trang ${k + 1}: ${esc(p.ghi_chu)}`);
+    (p.doan || []).forEach(d => {
+      const id = cauDs[(Number(d.bai) || 0) - 1], dong = (d.y ? d.y + ") " : "") + String(d.chep || "");
+      if (id) (t[id] = t[id] || []).push(dong); else khac.push(`[trang ${k + 1}] ${dong}`);
+    });
+  });
+  return { t: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.join("\n")])), khac: khac.join("\n"), canh: canh.length ? "⚠ " + canh.join("<br>⚠ ") : "" };
+}
+// Các bài tự luận (có phần trình bày) của đề học sinh đã làm: đề cố định tra theo tên, đề rút ngẫu nhiên lấy từ kết quả lưu trên máy chủ
+async function cauTLCuaBai(b) {
+  const tu = de => de && Array.isArray(de.phan) ? de.phan.filter(p => p.loai === "tl").flatMap(p => p.cau) : null;
+  let ds = tu([...DE_THAY, ...DE_CHUAN].find(d => d.ten === b.de));
+  if (!ds && b.user_id && b.ma_bai) {
+    try { const { data } = await MC.sb.from("ket_qua_thi").select("chi_tiet").eq("user_id", b.user_id).eq("ma_bai", b.ma_bai).maybeSingle(); ds = tu(data && data.chi_tiet && data.chi_tiet.de); } catch (e) {}
+  }
+  return (ds || []).filter(c => TL.has(c.id)).map(c => ({ id: c.id, toi: lam2(c.diem * TL.get(c.id).y.filter(y => y.k === "tu_cham").reduce((s, y) => s + y.w, 0)) })).filter(c => c.toi > 0);
+}
 async function goiChamAI(body) {
   if (!MC.sb) throw new Error("Chưa kết nối máy chủ.");
   const { data, error } = await MC.sb.functions.invoke("cham-ai", { body });
@@ -1256,7 +1333,14 @@ function dsBaiTL() {
   return ra;
 }
 const docDataURL = blob => new Promise((ok, loi) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = loi; r.readAsDataURL(blob); });
-function veThuChamAI(noi) {
+const MAU_CA_BAI = [{ de: 21, ten: "Mẫu cả bài đề 21: 2 trang, làm Câu 1, 2, 6, 5 (bỏ Câu 3, 4) – thầy chấm tay 5,75/10",
+  anh: ["mau-cham/de21-ca-bai-trang1.jpg", "mau-cham/de21-ca-bai-trang2.jpg"] }];
+function veThuChamAI(noi, cheDo = "ca") {
+  const vo = noi;
+  vo.innerHTML = `<div class="cham-tab" style="margin-top:0"><button data-che="ca" class="${cheDo === "ca" ? "on" : ""}">Cả đề: chụp mọi trang → chép ra chữ → chấm</button><button data-che="cau" class="${cheDo === "cau" ? "on" : ""}">Từng câu: ảnh riêng từng câu</button></div><div data-che-noi></div>`;
+  $$("[data-che]", vo).forEach(b => b.onclick = () => veThuChamAI(noi, b.dataset.che));
+  noi = $("[data-che-noi]", vo);
+  if (cheDo === "ca") { veThuCaDe(noi); return; }
   const ds = dsBaiTL();
   if (!ds.length) { noi.innerHTML = `<div class="ls"><div class="rong">Chưa có bài tự luận nào có phần trình bày.</div></div>`; return; }
   let anh = [];
@@ -1298,6 +1382,74 @@ function veThuChamAI(noi) {
     nut.textContent = cu; nut.disabled = !anh.length;
   };
   veDe(); veAnh();
+}
+
+function veThuCaDe(noi) {
+  const de = [...DE_THAY].sort((a, b) => b.so - a.so).concat(DE_CHUAN).map(d => ({ d, nhan: (DE_CHUAN.includes(d) ? "Đề chuẩn " : "Đề thầy giao số ") + d.so,
+    cau: d.phan.filter(p => p.loai === "tl").flatMap(p => p.cau).filter(c => TL.has(c.id)).map(c => ({ id: c.id, toi: lam2(c.diem * TL.get(c.id).y.filter(y => y.k === "tu_cham").reduce((s, y) => s + y.w, 0)) })).filter(c => c.toi > 0) }))
+    .filter(x => x.cau.length);
+  if (!de.length) { noi.innerHTML = `<div class="ls"><div class="rong">Chưa có đề nào có bài tự luận.</div></div>`; return; }
+  let anh = [];
+  noi.innerHTML = `<div class="thu-ai"><p class="tt" style="margin-top:0">Giống học sinh làm cả đề rồi chụp mọi trang. <b>Bước 1</b>: AI chép từng trang ra chữ (nguyên văn, kể cả chỗ sai) và tách theo bài.
+      Thầy so với ảnh, sửa chỗ chép sai. <b>Bước 2</b>: AI so bản chép với lời giải và biểu điểm từng bài. Kết quả chỉ để xem, không lưu.</p>
+    <label class="chon">Đề<select data-de>${de.map((x, i) => `<option value="${i}">${esc(x.nhan)} (${x.cau.length} bài tự luận)</option>`).join("")}</select></label>
+    <div class="thu-ai-nut" style="margin-top:10px"><label class="btn vien nho">📷 Chọn ảnh các trang<input type="file" accept="image/*" multiple hidden data-file></label><span data-mau></span>
+      <button class="btn chinh nho" data-chep disabled>📝 1. Chép ra chữ</button><button class="btn chinh nho" data-cham disabled>🤖 2. Chấm theo bản chép</button><button class="btn vien nho" data-xoa hidden>Xoá ảnh</button></div>
+    <div class="anh" data-xem></div><div class="ai-canh" data-canh></div><div data-bai></div><div data-tong class="ai-goi-y" hidden></div></div>`;
+  const sel = $("[data-de]", noi), xem = $("[data-xem]", noi), baiEl = $("[data-bai]", noi), nChep = $("[data-chep]", noi), nCham = $("[data-cham]", noi), xoa = $("[data-xoa]", noi), tong = $("[data-tong]", noi);
+  const cur = () => de[Number(sel.value)];
+  const veBai = (g) => {
+    const x = cur();
+    baiEl.innerHTML = x.cau.map((c, i) => `<section class="bc-bai" data-cau="${esc(c.id)}" style="display:block"><h4>Bài ${i + 1} <small>(phần trình bày ${so2(c.toi)} điểm)</small></h4>
+      <label class="chep">Bản chép (sửa được)<textarea data-chep-cau rows="4" style="width:100%">${esc((g && g.t[c.id]) || "")}</textarea></label><div class="chep-xem" data-chep-xem></div><div data-kq></div></section>`).join("")
+      + (g && g.khac ? `<label class="chep">Đoạn chưa xếp được vào bài nào<textarea rows="3" style="width:100%" readonly>${esc(g.khac)}</textarea></label>` : "");
+    $$("[data-chep-cau]", baiEl).forEach(ta => { const o = $("[data-chep-xem]", ta.closest("section")); const v = () => { o.innerHTML = ta.value.trim() ? esc(ta.value).replace(/\n/g, "<br>") : ""; mj(o); }; v(); ta.onchange = v; });
+    nCham.disabled = !g;
+  };
+  const veAnh = () => { xem.innerHTML = anh.map((a, i) => `<img alt="Trang ${i + 1}" src="${a}">`).join(""); nChep.disabled = !anh.length; xoa.hidden = !anh.length; };
+  const doiDe = () => {
+    const x = cur(); anh = []; veAnh(); veBai(null); tong.hidden = true; $("[data-canh]", noi).innerHTML = "";
+    const mau = MAU_CA_BAI.filter(m => m.de === x.d.so);
+    $("[data-mau]", noi).innerHTML = mau.map((m, i) => `<button class="btn vien nho" data-mau-i="${i}">Dùng mẫu cả bài</button>`).join("");
+    $$("[data-mau-i]", noi).forEach(b => b.onclick = async () => {
+      const m = mau[Number(b.dataset.mauI)];
+      try { anh = await Promise.all(m.anh.map(async u => docDataURL(await (await fetch(u)).blob()))); veAnh(); toast(m.ten); } catch (e) { toast("Không tải được ảnh mẫu.", true); }
+    });
+  };
+  sel.onchange = doiDe;
+  const coMau = de.findIndex(x => MAU_CA_BAI.some(m => m.de === x.d.so)); if (coMau >= 0) sel.value = String(coMau);   // mở sẵn đề có ảnh mẫu
+  $("[data-file]", noi).onchange = async e => {
+    for (const f of [...e.target.files].slice(0, 12 - anh.length)) { try { anh.push(await docDataURL(await nenAnh(f))); } catch (er) {} }
+    e.target.value = ""; veAnh();
+  };
+  xoa.onclick = () => { anh = []; veAnh(); veBai(null); tong.hidden = true; };
+  nChep.onclick = async () => {
+    const x = cur(), ban = {}; nChep.disabled = true; const cu = nChep.textContent;
+    for (let i = 0; i < anh.length; i++) {
+      nChep.textContent = `Đang chép trang ${i + 1}/${anh.length}…`;
+      try { ban[i] = (await goiChamAI({ thu: { chep: true, anh: [anh[i]], cau_ds: x.cau.map(c => c.id) } })).chep; }
+      catch (e) { toast(e.message, true); break; }
+    }
+    nChep.textContent = cu; nChep.disabled = false;
+    if (!Object.keys(ban).length) return;
+    const g = ghepBanChep(ban, x.cau.map(c => c.id));
+    $("[data-canh]", noi).innerHTML = g.canh; veBai(g); tong.hidden = true;
+  };
+  nCham.onclick = async () => {
+    const x = cur(); nCham.disabled = true; const cu = nCham.textContent; let t = 0, toi = 0;
+    for (const [i, c] of x.cau.entries()) {
+      const sec = $(`section[data-cau="${CSS.escape(c.id)}"]`, baiEl), o = $("[data-kq]", sec);
+      nCham.textContent = `Đang chấm Bài ${i + 1}/${x.cau.length}…`;
+      try {
+        const k = ((await goiChamAI({ thu: { cau: c.id, van_ban: $("[data-chep-cau]", sec).value, toi_da: c.toi } })).ket_qua || {})[c.id];
+        o.innerHTML = goiYAIHTML(k, false); mj(o); t += Number(k && k.diem) || 0;
+      } catch (e) { o.innerHTML = `<div class="ai-goi-y"><div class="ai-canh">⚠ ${esc(e.message)}</div></div>`; }
+      toi += c.toi;
+    }
+    nCham.textContent = cu; nCham.disabled = false;
+    tong.hidden = false; tong.innerHTML = `🤖 Tổng AI gợi ý: <b>${so2(lam2(t))}</b> / ${so2(lam2(toi))} điểm`;
+  };
+  doiDe();
 }
 
 // ---------------------------------------------------------------- tạo đề theo ma trận
@@ -1438,6 +1590,8 @@ function veToDe(de, S, xemLai, ngay) {
     const diemP = p.cau.reduce((s, c) => s + c.diem, 0);
     h += `<section class="phan"><h3>${esc(p.ten)} <span class="gc-de">(${so2(diemP)} điểm)</span></h3><div class="hd">${HD[p.loai].replace("{n}", p.cau.length)}</div>`;
     p.cau.forEach((c, i) => { h += veCau(c, i + 1, p.loai, S, xemLai); });
+    // Chế độ cả bài (docs/27): em làm liền cả đề trên giấy thì chụp mọi trang vào một ô, không cần chụp riêng từng bài
+    if (p.loai === "tl" && S && !xemLai && p.cau.length >= 2) h += `<div class="anh-tl ca-bai" data-anh-cau="CA_BAI" data-so="ca"></div>`;
     h += `</section>`;
   });
   return h;
@@ -1910,16 +2064,17 @@ async function ganAnhTL(S) {
   S.qr = S.qr || {};
   const dt = dienThoai(), cauCua = id => S.de.phan.flatMap(p => p.cau).find(c => c.id === id);
   for (const el of o) {
-    const cau = el.dataset.anhCau, so = el.dataset.so, c = cauCua(cau), nhan = "Bài " + so;
-    el.innerHTML = `<div class="anh-tl-dau"><b>📎 Ảnh bài làm ${esc(nhan)}</b><span data-tt>Đang chuẩn bị…</span></div>
-      <div class="anh-tl-than"><div class="anh-tl-nut"><label class="btn chinh nho" data-nut-chup>📷 ${dt ? "Chụp bài này" : "Chụp / chọn ảnh"}<input type="file" accept="image/*" ${dt ? 'capture="environment"' : "multiple"} hidden data-chup></label>
+    const cau = el.dataset.anhCau, so = el.dataset.so, c = cauCua(cau), caBai = cau === "CA_BAI", nhan = caBai ? "cả bài (mọi trang)" : "Bài " + so;
+    const toiCa = caBai ? lam2(S.de.phan.filter(p => p.loai === "tl").flatMap(p => p.cau).reduce((t, x) => t + toiDaTL(x), 0)) : null;
+    el.innerHTML = `${caBai ? `<p class="ca-bai-goi">Em làm liền cả đề ra giấy? Chụp lần lượt <b>mọi trang</b> vào ô này là đủ, không cần chụp riêng từng bài ở trên. Nhớ ghi rõ "Bài 1", "Bài 2", "a)", "b)" trên giấy.</p>` : ""}<div class="anh-tl-dau"><b>📎 Ảnh bài làm ${esc(nhan)}</b><span data-tt>Đang chuẩn bị…</span></div>
+      <div class="anh-tl-than"><div class="anh-tl-nut"><label class="btn chinh nho" data-nut-chup>📷 ${dt ? (caBai ? "Chụp từng trang" : "Chụp bài này") : "Chụp / chọn ảnh"}<input type="file" accept="image/*" ${dt ? 'capture="environment"' : "multiple"} hidden data-chup></label>
           ${dt ? `<button type="button" class="btn vien nho" data-hien-qr>Dùng điện thoại khác</button>` : ""}</div>
         <div class="anh-tl-qr${dt ? " an" : ""}" data-qr><div class="qr" data-qr-ve></div><small>${dt ? "Quét mã bằng điện thoại khác để chụp" : `Làm bài trên máy tính? Mở camera điện thoại, <b>quét mã này</b> để chụp ${esc(nhan)}. Ảnh tự hiện ở đây.`}</small></div></div>
       <div class="anh-tl-ds" data-ds></div>`;
     const tt = $("[data-tt]", el);
     try {
       if (!S.qr[cau]) {
-        const { data, error } = await MC.sb.rpc("tao_phien_anh", { p_ma_bai: S.id, p_cau: cau, p_nhan: nhan, p_ten_de: S.de.ten, p_toi_da: c ? toiDaTL(c) : null });
+        const { data, error } = await MC.sb.rpc("tao_phien_anh", { p_ma_bai: S.id, p_cau: cau, p_nhan: caBai ? "Cả bài" : nhan, p_ten_de: S.de.ten, p_toi_da: c ? toiDaTL(c) : toiCa });
         if (error) throw error;
         S.qr[cau] = data; ls.ghi("dang_lam", Object.assign({}, ls.doc("dang_lam", S), { qr: S.qr }));
       }
@@ -1967,7 +2122,7 @@ async function lamMoiAnh(S) {
       if (thieu.length) { const r = await MC.sb.storage.from("bai-lam").createSignedUrls(thieu, 3600); (r.data || []).forEach(x => { if (x.signedUrl) ANH.url[x.path] = x.signedUrl; }); }
       const cu = ANH.ds[cau] || [];
       if (cu.join() !== ds.join()) {
-        if (ds.length > cu.length && cu.length) toast(`Đã nhận thêm ảnh cho Bài ${el.dataset.so}.`);
+        if (ds.length > cu.length && cu.length) toast(`Đã nhận thêm ảnh cho ${el.dataset.so === "ca" ? "cả bài" : "Bài " + el.dataset.so}.`);
         ANH.ds[cau] = ds;
         $("[data-ds]", el).innerHTML = ds.map((p, i) => `<figure><a href="${ANH.url[p] || "#"}" target="_blank" rel="noopener"><img alt="Trang ${i + 1}" src="${ANH.url[p] || ""}"></a><figcaption>Trang ${i + 1}</figcaption><button type="button" data-xoa="${esc(p)}" aria-label="Xoá trang ${i + 1}">×</button></figure>`).join("");
         $("[data-tt]", el).textContent = ds.length ? `Đã gửi ${ds.length} ảnh ✓` : "Chưa có ảnh (không bắt buộc)";
