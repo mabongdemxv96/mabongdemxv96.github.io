@@ -502,7 +502,7 @@ html.dang-thi, html.dang-thi body { overscroll-behavior-y: contain; }   /* chặ
 </head>
 <body>
 <div id="app"></div>
-<script src="de-thi.js?v=50526637"></script>
+<script src="de-thi.js?v=0ada6ebc"></script>
 <script>
 (() => {
 "use strict";
@@ -1563,8 +1563,8 @@ function veCau(c, so, loai, S, xemLai) {
         : `<div class="tl-o"><label for="i-${id}-${y.n}">Kết quả</label><input id="i-${id}-${y.n}" inputmode="decimal" autocomplete="off" data-tl="${id}" data-y="${y.n}" value="${esc(v)}" ${xemLai ? "disabled" : ""} placeholder="${y.k === "so" ? "nhập số" : y.k === "bo" ? "x; y" : "a; b; c"}"><span class="xem" data-xem="${id}-${y.n}"></span></div>`;
       return `<div class="y-tl"><div class="q"><b>${y.n})</b> ${y.q}${xemLai ? "" : ` <i class="gc-de">(${so2(c.diem * y.w)} điểm)</i>`}</div>${o}<div data-kq-y="${id}-${y.n}"></div></div>`;
     }).join("");
-    const oAnh = S && !xemLai ? `<div class="anh-tl" data-anh-cau="${id}" data-so="${so}"></div>` : "";
-    return `<div class="cau" id="c-${id}" data-cau="${id}"><div class="co">${coBtn}</div><p class="de"><b class="sc">Bài ${so}.</b>${xemLai ? "" : `<i class="gc-de">(${so2(c.diem)} điểm)</i> `}${b.q}</p>${ys}${oAnh}<div data-kq="${id}"></div></div>`;
+    // Ảnh bài làm không nhận theo từng bài: một ô "cả bài" cuối phần tự luận (veToDe, docs/25, docs/27).
+    return `<div class="cau" id="c-${id}" data-cau="${id}"><div class="co">${coBtn}</div><p class="de"><b class="sc">Bài ${so}.</b>${xemLai ? "" : `<i class="gc-de">(${so2(c.diem)} điểm)</i> `}${b.q}</p>${ys}<div data-kq="${id}"></div></div>`;
   }
   const q = KHO.get(id);
   let tl = "";
@@ -1586,12 +1586,13 @@ function veCau(c, so, loai, S, xemLai) {
 }
 function veToDe(de, S, xemLai, ngay) {
   let h = dauDe(de, ngay);
-  de.phan.forEach(p => {
+  const tlCuoi = de.phan.map(p => p.loai).lastIndexOf("tl");
+  de.phan.forEach((p, ip) => {
     const diemP = p.cau.reduce((s, c) => s + c.diem, 0);
     h += `<section class="phan"><h3>${esc(p.ten)} <span class="gc-de">(${so2(diemP)} điểm)</span></h3><div class="hd">${HD[p.loai].replace("{n}", p.cau.length)}</div>`;
     p.cau.forEach((c, i) => { h += veCau(c, i + 1, p.loai, S, xemLai); });
-    // Chế độ cả bài (docs/27): em làm liền cả đề trên giấy thì chụp mọi trang vào một ô, không cần chụp riêng từng bài
-    if (p.loai === "tl" && S && !xemLai && p.cau.length >= 2) h += `<div class="anh-tl ca-bai" data-anh-cau="CA_BAI" data-so="ca"></div>`;
+    // Ảnh bài làm: một ô (một mã QR) cho cả bài tự luận, đặt cuối phần tự luận cuối cùng; học sinh chụp lần lượt mọi trang (docs/25, docs/27)
+    if (p.loai === "tl" && ip === tlCuoi && S && !xemLai) h += `<div class="anh-tl ca-bai" data-anh-cau="CA_BAI" data-so="ca"></div>`;
     h += `</section>`;
   });
   return h;
@@ -2066,7 +2067,7 @@ async function ganAnhTL(S) {
   for (const el of o) {
     const cau = el.dataset.anhCau, so = el.dataset.so, c = cauCua(cau), caBai = cau === "CA_BAI", nhan = caBai ? "cả bài (mọi trang)" : "Bài " + so;
     const toiCa = caBai ? lam2(S.de.phan.filter(p => p.loai === "tl").flatMap(p => p.cau).reduce((t, x) => t + toiDaTL(x), 0)) : null;
-    el.innerHTML = `${caBai ? `<p class="ca-bai-goi">Em làm liền cả đề ra giấy? Chụp lần lượt <b>mọi trang</b> vào ô này là đủ, không cần chụp riêng từng bài ở trên. Nhớ ghi rõ "Bài 1", "Bài 2", "a)", "b)" trên giấy.</p>` : ""}<div class="anh-tl-dau"><b>📎 Ảnh bài làm ${esc(nhan)}</b><span data-tt>Đang chuẩn bị…</span></div>
+    el.innerHTML = `${caBai ? `<p class="ca-bai-goi">Làm xong phần tự luận ra giấy thì chụp lần lượt <b>mọi trang</b> vào ô này (hoặc quét mã QR bằng điện thoại). Nhớ ghi rõ "Bài 1", "Bài 2", "a)", "b)" trên giấy để thầy chấm đúng bài.</p>` : ""}<div class="anh-tl-dau"><b>📎 Ảnh bài làm ${esc(nhan)}</b><span data-tt>Đang chuẩn bị…</span></div>
       <div class="anh-tl-than"><div class="anh-tl-nut"><label class="btn chinh nho" data-nut-chup>📷 ${dt ? (caBai ? "Chụp từng trang" : "Chụp bài này") : "Chụp / chọn ảnh"}<input type="file" accept="image/*" ${dt ? 'capture="environment"' : "multiple"} hidden data-chup></label>
           ${dt ? `<button type="button" class="btn vien nho" data-hien-qr>Dùng điện thoại khác</button>` : ""}</div>
         <div class="anh-tl-qr${dt ? " an" : ""}" data-qr><div class="qr" data-qr-ve></div><small>${dt ? "Quét mã bằng điện thoại khác để chụp" : `Làm bài trên máy tính? Mở camera điện thoại, <b>quét mã này</b> để chụp ${esc(nhan)}. Ảnh tự hiện ở đây.`}</small></div></div>
